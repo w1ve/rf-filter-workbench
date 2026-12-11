@@ -851,10 +851,7 @@ function inductorTabHtml(): string {
               ${field("Target inductance, nH", `<input id="i-target" type="number" step="1" value="1000" />`)}
               ${field("Frequency, MHz", `<input id="i-freq" type="number" step="0.1" value="14" />`)}
             </div>
-            <div class="field-row">
-              ${field("Wire diameter, mm", `<input id="i-wire" type="number" step="0.01" value="0.5" />`)}
-              ${field("Turns override", `<input id="i-turns" type="number" step="1" placeholder="automatic" />`)}
-            </div>
+            ${field("Wire diameter, mm", `<input id="i-wire" type="number" step="0.01" value="0.5" />`)}
             <button class="btn primary" id="i-design">Design winding</button>
           </div>
         </div>
@@ -1227,7 +1224,8 @@ async function designWinding(): Promise<void> {
   const target = Number(qs<HTMLInputElement>("#i-target").value) * 1e-9;
   const freq = (toHz(qs<HTMLInputElement>("#i-freq").value) ?? 0) || 1e6;
   const wireText = qs<HTMLInputElement>("#i-wire").value;
-  const wire = wireText ? Number(wireText) / 1000 : null;
+  // The field is in millimetres, which is what the command expects.
+  const wire = wireText ? Number(wireText) : null;
   try {
     const plan = await call<WindingPlan>("design_inductor", {
       core_id: coreId,
@@ -1249,7 +1247,7 @@ async function designAirCore(): Promise<void> {
   const len = Number(qs<HTMLInputElement>("#a-len").value);
   const target = Number(qs<HTMLInputElement>("#a-target").value) * 1e-9;
   const freq = (toHz(qs<HTMLInputElement>("#a-freq").value) ?? 0) || 1e6;
-  const wire = Number(qs<HTMLInputElement>("#a-wire").value) / 1000;
+  const wire = Number(qs<HTMLInputElement>("#a-wire").value);
   try {
     const plan = await call<WindingPlan>("design_air_core", {
       diameter_mm: dia,

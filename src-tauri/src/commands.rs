@@ -60,7 +60,7 @@ pub struct AppInfo {
     pub device_connected: bool,
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn app_info(app: tauri::AppHandle, state: State<'_, SharedAppState>) -> CmdResult<AppInfo> {
     let st = lock(&state)?;
     Ok(AppInfo {
@@ -72,12 +72,12 @@ pub fn app_info(app: tauri::AppHandle, state: State<'_, SharedAppState>) -> CmdR
     })
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn app_log(state: State<'_, SharedAppState>) -> CmdResult<Vec<LogEntry>> {
     Ok(lock(&state)?.app_log.clone())
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn device_log(state: State<'_, SharedAppState>) -> CmdResult<Vec<LogLine>> {
     let st = lock(&state)?;
     Ok(st.device_log.lock().map(|g| g.clone()).unwrap_or_default())
@@ -87,7 +87,7 @@ pub fn device_log(state: State<'_, SharedAppState>) -> CmdResult<Vec<LogLine>> {
 // Design and simulation
 // ---------------------------------------------------------------------------
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn synthesize(state: State<'_, SharedAppState>, req: Requirements) -> CmdResult<Synthesis> {
     let result = synthesis::synthesize(&req).map_err(err)?;
     let mut st = lock(&state)?;
@@ -103,12 +103,12 @@ pub fn synthesize(state: State<'_, SharedAppState>, req: Requirements) -> CmdRes
     Ok(result)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn estimated_order(req: Requirements) -> CmdResult<Option<usize>> {
     Ok(synthesis::estimated_order(&req))
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn realize_design(
     state: State<'_, SharedAppState>,
     synth: Synthesis,
@@ -133,12 +133,12 @@ pub fn realize_design(
     Ok(result)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn simulate(network: Network, sweep: SweepConfig) -> CmdResult<Sweep> {
     network.sweep(&sweep).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn simulate_response(
     state: State<'_, SharedAppState>,
     network: Network,
@@ -150,7 +150,7 @@ pub fn simulate_response(
     Ok(s)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn metrics_for(sweep: Sweep, req: Requirements) -> CmdResult<Option<FilterMetrics>> {
     Ok(FilterMetrics::evaluate(&sweep, &req))
 }
@@ -162,7 +162,7 @@ pub struct AnalysisBundle {
     pub sensitivity: Vec<SensitivityEntry>,
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn analyze_design(
     network: Network,
     req: Requirements,
@@ -183,7 +183,7 @@ pub fn analyze_design(
     })
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn power_analysis(
     network: Network,
     conditions: PowerConditions,
@@ -231,7 +231,7 @@ fn row(label: &str, designed: Option<f64>, measured: Option<f64>, unit: &str) ->
     }
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn compare(network: Network, measurement: Sweep, req: Requirements) -> CmdResult<Comparison> {
     let sim = network.sweep(&req.display_sweep()).map_err(err)?;
     let simulated = FilterMetrics::evaluate(&sim, &req)
@@ -320,7 +320,7 @@ pub fn compare(network: Network, measurement: Sweep, req: Requirements) -> CmdRe
     })
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn tune(network: Network, measurement: Sweep, req: Requirements) -> CmdResult<TuningReport> {
     tuning::suggest(&network, &measurement, &req).map_err(err)
 }
@@ -338,7 +338,7 @@ pub struct PortChoice {
     pub note: String,
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn list_ports() -> CmdResult<Vec<PortChoice>> {
     let mut out = vec![PortChoice {
         path: "mock".into(),
@@ -382,7 +382,7 @@ fn open_serial(_path: &str) -> CmdResult<Box<dyn Transport>> {
     )
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn connect(
     state: State<'_, SharedAppState>,
     port: String,
@@ -429,7 +429,7 @@ pub fn connect(
     })
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn disconnect(state: State<'_, SharedAppState>) -> CmdResult<()> {
     let mut st = lock(&state)?;
     st.disconnect();
@@ -437,7 +437,7 @@ pub fn disconnect(state: State<'_, SharedAppState>) -> CmdResult<()> {
     Ok(())
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn device_info(state: State<'_, SharedAppState>) -> CmdResult<Option<ConnectionInfo>> {
     let st = lock(&state)?;
     Ok(st.device_info.as_ref().map(|info| ConnectionInfo {
@@ -452,7 +452,7 @@ pub fn device_info(state: State<'_, SharedAppState>) -> CmdResult<Option<Connect
     }))
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn calibration_status(state: State<'_, SharedAppState>) -> CmdResult<CalibrationStatus> {
     let mut st = lock(&state)?;
     let device = st
@@ -464,7 +464,7 @@ pub fn calibration_status(state: State<'_, SharedAppState>) -> CmdResult<Calibra
     Ok(status)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn calibrate(
     state: State<'_, SharedAppState>,
     action: String,
@@ -511,7 +511,7 @@ pub fn calibrate(
     Ok(status)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn acquire(
     state: State<'_, SharedAppState>,
     start_hz: f64,
@@ -592,7 +592,7 @@ pub fn acquire(
 // Files
 // ---------------------------------------------------------------------------
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn import_touchstone(
     state: State<'_, SharedAppState>,
     text: String,
@@ -651,7 +651,7 @@ pub fn import_touchstone(
     Ok(record)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn export_touchstone(record: MeasurementRecord, path: String) -> CmdResult<String> {
     let s = &record.sweep;
     let text = rf_core::touchstone::write_s2p(
@@ -670,24 +670,24 @@ pub fn export_touchstone(record: MeasurementRecord, path: String) -> CmdResult<S
     storage::write_text(&path, &text)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn save_project(project: Project, path: String) -> CmdResult<String> {
     let text = project.to_json().map_err(err)?;
     storage::write_text(&path, &text)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn load_project(path: String) -> CmdResult<Project> {
     let text = storage::read_text(&path)?;
     Project::from_json(&text).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn write_export(path: String, content: String) -> CmdResult<String> {
     storage::write_text(&path, &content)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn read_import(path: String) -> CmdResult<String> {
     storage::read_text(&path)
 }
@@ -696,12 +696,12 @@ pub fn read_import(path: String) -> CmdResult<String> {
 // Libraries
 // ---------------------------------------------------------------------------
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn list_cores(state: State<'_, SharedAppState>) -> CmdResult<CoreLibrary> {
     Ok(lock(&state)?.cores.clone())
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn save_core(
     app: tauri::AppHandle,
     state: State<'_, SharedAppState>,
@@ -716,7 +716,7 @@ pub fn save_core(
     Ok(st.cores.clone())
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn delete_core(
     app: tauri::AppHandle,
     state: State<'_, SharedAppState>,
@@ -728,12 +728,12 @@ pub fn delete_core(
     Ok(st.cores.clone())
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn list_inventory(state: State<'_, SharedAppState>) -> CmdResult<Inventory> {
     Ok(lock(&state)?.inventory.clone())
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn save_inventory_item(
     app: tauri::AppHandle,
     state: State<'_, SharedAppState>,
@@ -754,7 +754,7 @@ pub fn save_inventory_item(
     Ok(st.inventory.clone())
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn delete_inventory_item(
     app: tauri::AppHandle,
     state: State<'_, SharedAppState>,
@@ -769,7 +769,7 @@ pub fn delete_inventory_item(
     Ok(st.inventory.clone())
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn list_capacitors(state: State<'_, SharedAppState>) -> CmdResult<Vec<CapacitorPart>> {
     let st = lock(&state)?;
     Ok(st
@@ -795,7 +795,7 @@ pub fn list_capacitors(state: State<'_, SharedAppState>) -> CmdResult<Vec<Capaci
         .collect())
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn design_inductor(
     state: State<'_, SharedAppState>,
     core_id: String,
@@ -811,7 +811,7 @@ pub fn design_inductor(
     inductor::design_toroid(core, target_h, f_hz, wire_mm).map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn design_air_core(
     diameter_mm: f64,
     length_mm: f64,
@@ -832,13 +832,13 @@ pub fn design_air_core(
     .map_err(err)
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn list_bands() -> Vec<BandPreset> {
     rf_core::bands::presets()
 }
 
 /// Load user libraries from disk into the running state.
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn load_libraries(app: tauri::AppHandle, state: State<'_, SharedAppState>) -> CmdResult<()> {
     let dir = storage::data_dir(&app)?;
     let mut st = lock(&state)?;
@@ -857,7 +857,7 @@ pub struct TouchstoneSummary {
     pub stop_hz: f64,
 }
 
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn touchstone_summary(text: String) -> CmdResult<TouchstoneSummary> {
     let ts = rf_core::touchstone::parse(&text).map_err(err)?;
     if ts.frequencies.is_empty() {

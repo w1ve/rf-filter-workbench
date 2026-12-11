@@ -346,3 +346,24 @@ td.mono, .mono { font-family: var(--mono); }
 }
 .tab.active { color: var(--text); border-bottom-color: var(--amber); }
 .badge-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+
+/* ---------- Print ---------- */
+@media print {
+  body { background: #fff; color: #111; overflow: visible; }
+  .shell { display: block; height: auto; }
+  .topbar, .rail, .statusbar, .toast, .page-actions, .chart-toolbar, .btn, .tabs { display: none !important; }
+  .main { overflow: visible; padding: 0; }
+  .card, .hero, .stat, .banner, .note {
+    background: #fff !important;
+    border-color: #bbb !important;
+    color: #111 !important;
+    box-shadow: none !important;
+  }
+  .card-title, .stat .k, .muted, .dim { color: #444 !important; }
+  .pre, .mono, td, th { color: #111 !important; font-size: 10pt; }
+  th { background: #eee !important; }
+  td { border-color: #ccc !important; }
+  a { color: #111; }
+  .page-head { margin-bottom: 8px; }
+}
+

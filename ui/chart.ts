@@ -334,6 +334,7 @@ export class ResponseChart {
 
     const line = d3
       .line<number>()
+      .defined((v) => Number.isFinite(v))
       .x((_, i) => this.xScale(this.freqs[i]))
       .y((v) => this.yScale(Math.max(this.yDomain[0] - 40, Math.min(this.yDomain[1] + 40, v))));
     for (const trace of this.traces) {

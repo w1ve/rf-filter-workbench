@@ -189,7 +189,19 @@ export function renderSchematic(network: Network): string {
     `<text class="sch-ref" x="${width - MARGIN + 54}" y="${height - 14}" text-anchor="end">${branches.length} elements</text>`,
   );
 
+  // Inline styles so an exported SVG looks the same outside the application.
+  const style = `<style>
+    .sch-wire { stroke: #7c93a6; stroke-width: 2; fill: none; }
+    .sch-symbol { stroke: #d8e3ec; stroke-width: 2; fill: none; }
+    .sch-node { fill: #7c93a6; }
+    .sch-port { fill: none; stroke: #49c2d8; stroke-width: 2; }
+    .sch-ref { fill: #8399ab; font-family: sans-serif; font-size: 11px; }
+    .sch-value { fill: #f0aa30; font-family: monospace; font-size: 11px; }
+    .sch-hit { fill: transparent; }
+  </style>`;
+
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" role="img" aria-label="Filter schematic">
+    ${style}
     <rect x="0" y="0" width="${width}" height="${height}" fill="none" />
     ${parts.join("\n")}
   </svg>`;

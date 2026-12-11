@@ -72,6 +72,7 @@ These are design rules, not aspirations:
 | [docs/architecture.md](docs/architecture.md) | Crates, command boundary, data flow |
 | [docs/rf-model.md](docs/rf-model.md) | Synthesis and simulation methods, limits |
 | [docs/nanovna.md](docs/nanovna.md) | Supported instruments, protocols, calibration |
+| [docs/nanovna-compatibility.md](docs/nanovna-compatibility.md) | Compatibility matrix and verification status |
 | [docs/build.md](docs/build.md) | Build, test, package |
 | [docs/android.md](docs/android.md) | Android build, USB-OTG, permissions |
 | [docs/signing.md](docs/signing.md) | Windows, macOS and Android signing |

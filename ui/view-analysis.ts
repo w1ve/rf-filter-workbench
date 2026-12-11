@@ -63,6 +63,43 @@ function s11Db(sweep: Sweep): number[] {
   });
 }
 
+/** Model |S21| in dB, interpolated onto another frequency grid (NaN outside). */
+function resample(model: Sweep, targets: number[]): number[] {
+  const xs = model.frequencies;
+  const ys = s21Db(model);
+  const out: number[] = [];
+  let j = 0;
+  for (const t of targets) {
+    if (t < xs[0] || t > xs[xs.length - 1]) {
+      out.push(Number.NaN);
+      continue;
+    }
+    while (j < xs.length - 2 && xs[j + 1] < t) j += 1;
+    const x0 = xs[j];
+    const x1 = xs[j + 1] ?? x0;
+    const y0 = ys[j];
+    const y1 = ys[j + 1] ?? y0;
+    const k = x1 === x0 ? 0 : (t - x0) / (x1 - x0);
+    out.push(y0 + k * (y1 - y0));
+  }
+  return out;
+}
+
+/** True when the measurement covers the whole stopband the requirement names. */
+function stopbandCovered(req: Requirements, sweep: Sweep): boolean {
+  switch (req.family) {
+    case "LowPass":
+      return req.stopband_low_hz === null || sweep.stop_hz >= req.stopband_low_hz;
+    case "HighPass":
+      return req.stopband_high_hz === null || sweep.start_hz <= req.stopband_high_hz;
+    default: {
+      const lo = req.stopband_low_hz;
+      const hi = req.stopband_high_hz;
+      return (lo === null || sweep.start_hz <= lo) && (hi === null || sweep.stop_hz >= hi);
+    }
+  }
+}
+
 function isMock(record: MeasurementRecord | null): boolean {
   return record?.source === "Mock" || record?.device?.profile === "mock";
 }
@@ -673,6 +710,8 @@ export function renderTuning(root: HTMLElement): void {
   const network = store.realized?.network ?? synth?.network ?? null;
   const comparison = store.comparison;
   const tuning = store.tuning;
+  // Whether the measurement reaches the stopband edge the design was judged on.
+  const sbCovered = synth && measurement ? stopbandCovered(synth.requirements, measurement.sweep) : true;
 
   root.innerHTML = `
     <div class="page-head">
@@ -706,18 +745,29 @@ export function renderTuning(root: HTMLElement): void {
                  comparison
                    ? `<div class="card">
                         <div class="card-head"><div class="card-title">Metric comparison</div></div>
-                        ${table(
+                        ${(() => {
+                          return table(
                           ["Metric", "Model", "Measured", "Delta"],
                           comparison.rows
                             .filter((r) => r.designed !== null || r.measured !== null)
+                            .filter((r) => sbCovered || !r.label.startsWith("Stopband"))
                             .map((r) => [
                             esc(r.label),
                             `<span class="mono">${r.designed === null ? "--" : num(r.designed, 3)} ${esc(r.unit)}</span>`,
                             `<span class="mono">${r.measured === null ? "--" : num(r.measured, 3)} ${esc(r.unit)}</span>`,
                             `<span class="${r.delta_pct === null ? "" : Math.abs(r.delta_pct) < 5 ? "good" : Math.abs(r.delta_pct) < 15 ? "warn" : "bad"}">${pct(r.delta_pct)}</span>`,
                           ]),
+                        );
+                        })()}
+                        ${notesBlock(
+                          [
+                            ...comparison.warnings,
+                            ...(sbCovered
+                              ? []
+                              : ["The sweep does not cover the whole stopband, so rejection was not compared. Extend the sweep before judging it."]),
+                          ],
+                          [],
                         )}
-                        ${notesBlock(comparison.warnings, [])}
                       </div>`
                    : ""
                }
@@ -778,7 +828,17 @@ export function renderTuning(root: HTMLElement): void {
     if (synth) chart.setBands(passBands(synth.requirements));
     const traces: Trace[] = [];
     if (store.simulation) {
-      traces.push({ id: "model", label: "Model (dB)", color: "#f0aa30", values: s21Db(store.simulation), visible: true, width: 2 });
+      // The model sweep and the measurement rarely share a frequency grid. Plot
+      // the model on the measurement's grid, and leave gaps where it has no
+      // data rather than shifting the curve.
+      traces.push({
+        id: "model",
+        label: "Model (dB)",
+        color: "#f0aa30",
+        values: resample(store.simulation, measurement.sweep.frequencies),
+        visible: true,
+        width: 2,
+      });
     }
     traces.push({ id: "measured", label: "Measured (dB)", color: "#49c2d8", values: s21Db(measurement.sweep), visible: true });
     chart.setData(measurement.sweep.frequencies, traces);
@@ -895,7 +955,7 @@ export function renderReports(root: HTMLElement): void {
       <div class="page-actions">
         <button class="btn" id="rep-csv">Component CSV</button>
         <button class="btn" id="rep-md">Save report (Markdown)</button>
-        <button class="btn" id="rep-print">Print</button>
+        <button class="btn" id="rep-print">Print / Save as PDF</button>
       </div>
     </div>
     <div class="grid cols-3">
