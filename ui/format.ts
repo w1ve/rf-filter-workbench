@@ -90,6 +90,26 @@ export function cxDb(c: { re: number; im: number }): number {
   return m <= 0 ? -300 : 20 * Math.log10(m);
 }
 
+/** Linear interpolation of one series onto another x grid; NaN outside. */
+export function onGrid(xs: number[], ys: number[], targets: number[]): number[] {
+  const out: number[] = [];
+  let j = 0;
+  for (const t of targets) {
+    if (t < xs[0] || t > xs[xs.length - 1]) {
+      out.push(Number.NaN);
+      continue;
+    }
+    while (j < xs.length - 2 && xs[j + 1] < t) j += 1;
+    const x0 = xs[j];
+    const x1 = xs[j + 1] ?? x0;
+    const y0 = ys[j];
+    const y1 = ys[j + 1] ?? y0;
+    const k = x1 === x0 ? 0 : (t - x0) / (x1 - x0);
+    out.push(y0 + k * (y1 - y0));
+  }
+  return out;
+}
+
 export function cxPhase(c: { re: number; im: number }): number {
   return (Math.atan2(c.im, c.re) * 180) / Math.PI;
 }

@@ -23,6 +23,12 @@ interface MarkerLine {
 
 const MARGIN = { top: 16, right: 74, bottom: 38, left: 58 };
 
+/** Two decimals, and no "-0.00" for a value that rounds to zero. */
+function fixed(value: number | undefined): string {
+  const n = value ?? Number.NaN;
+  return (Math.abs(n) < 5e-5 ? 0 : n).toFixed(2);
+}
+
 function tickHz(value: number, span: number): string {
   if (span >= 3e9) return `${(value / 1e9).toFixed(2)}G`;
   if (span >= 3e7) return `${(value / 1e6).toFixed(0)}M`;
@@ -57,6 +63,7 @@ export class ResponseChart {
   private nextMarker = 1;
   private passBands: Array<[number, number]> = [];
   private zoom: d3.ZoomBehavior<SVGSVGElement, unknown> | null = null;
+  private transform: d3.ZoomTransform = d3.zoomIdentity;
   private yLabel = "dB";
   private iw = 0;
   private ih = 0;
@@ -258,7 +265,7 @@ export class ResponseChart {
         cross.select<SVGLineElement>("line.v").attr("x1", px).attr("x2", px);
         const rows = this.traces
           .filter((t) => t.visible)
-          .map((t) => `${t.label}: ${(t.values[i] ?? Number.NaN).toFixed(2)}${t.unit ?? ""}`);
+          .map((t) => `${t.label}: ${fixed(t.values[i])}${t.unit ?? ""}`);
         readout.style.display = "block";
         readout.textContent = `${hz(f, 4)}\n${rows.join("\n")}`;
         const rect = this.svgHost.getBoundingClientRect();
@@ -292,11 +299,16 @@ export class ResponseChart {
         [iw, ih],
       ])
       .on("zoom", (event: d3.D3ZoomEvent<SVGSVGElement, unknown>) => {
+        this.transform = event.transform;
         this.xScale = event.transform.rescaleX(this.xBase);
         this.draw();
       });
     this.zoom = zoom;
     svg.call(zoom as never).on("dblclick.zoom", null);
+    // A rebuild (new data, a plot-mode switch, a trace toggle) keeps the view.
+    if (this.transform.k !== 1 || this.transform.x !== 0 || this.transform.y !== 0) {
+      this.xScale = this.transform.rescaleX(this.xBase);
+    }
 
     this.draw();
   }
@@ -380,7 +392,7 @@ export class ResponseChart {
         const i = this.nearestIndex(m.freq);
         const values = this.traces
           .filter((t) => t.visible)
-          .map((t) => `<span class="dim">${t.label.split(" ")[0]}</span> ${(t.values[i] ?? Number.NaN).toFixed(2)}${t.unit ?? ""}`)
+          .map((t) => `<span class="dim">${t.label.split(" ")[0]}</span> ${fixed(t.values[i])}${t.unit ?? ""}`)
           .join(" · ");
         return `<span class="marker">${hz(m.freq, 4)} ${values}
           <button data-remove-marker="${m.id}" title="Remove marker">&times;</button></span>`;

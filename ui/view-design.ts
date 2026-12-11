@@ -1,6 +1,6 @@
 // Projects, designer, component selection and schematic views.
 
-import { call } from "./api";
+import { call, isTauri } from "./api";
 import {
   cap,
   cutoffHz,
@@ -17,7 +17,7 @@ import {
   pct,
   responseLabel,
 } from "./format";
-import { pickOpenFile, pickSaveFile } from "./files";
+import { pickOpenFile, pickOpenPath, pickSaveFile } from "./files";
 import { branchDetails, renderSchematic } from "./schematic";
 import {
   addRevision,
@@ -93,6 +93,22 @@ function loadBandsOnce(): void {
 // ---------------------------------------------------------------------------
 // Projects
 // ---------------------------------------------------------------------------
+
+/** Adopt a project file exactly as load_project returns it. */
+function applyProject(parsed: Project): void {
+  store.project = parsed;
+  store.synthesis = parsed.synthesis;
+  store.realized = parsed.realized;
+  store.simulation = null;
+  store.analysis = null;
+  store.power = parsed.power_report;
+  store.comparison = null;
+  store.tuning = null;
+  store.measurement = parsed.measurements[0] ?? null;
+  if (parsed.settings?.realize) store.realize = parsed.settings.realize;
+  store.view = "design";
+  refresh();
+}
 
 export function renderProjects(root: HTMLElement): void {
   const p = store.project;
@@ -233,9 +249,17 @@ export function renderProjects(root: HTMLElement): void {
   el("#prj-save")?.addEventListener("click", async () => {
     try {
       const name = store.project.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-      const text = JSON.stringify(store.project, null, 2);
-      const path = await pickSaveFile(`${name || "filter"}.rfw.json`, ["json"], text, "RF Workbench project");
-      if (path) setToast(`Project saved: ${path}`, "good");
+      const file = `${name || "filter"}.rfw.json`;
+      if (!isTauri) {
+        // The browser demo has no file system; download the same JSON.
+        await pickSaveFile(file, ["json"], JSON.stringify(store.project, null, 2), "RF Workbench project");
+        setToast("Project downloaded. The desktop application writes it with save_project.", "info");
+        return;
+      }
+      const path = await pickSaveFile(file, ["json"], null, "RF Workbench project");
+      if (!path) return;
+      const saved = await call<string>("save_project", { project: store.project, path });
+      setToast(`Project saved: ${saved}`, "good");
     } catch (error) {
       setToast(errorText(error), "bad");
     }
@@ -243,25 +267,23 @@ export function renderProjects(root: HTMLElement): void {
 
   el("#prj-open")?.addEventListener("click", async () => {
     try {
+      if (isTauri) {
+        // load_project owns the format: schema check and migration stay in the engine.
+        const path = await pickOpenPath(["json"], "RF Workbench project");
+        if (!path) return;
+        const loaded = await call<Project>("load_project", { path });
+        applyProject(loaded);
+        setToast(`Opened ${path.split(/[\\/]/).pop() ?? path}.`, "good");
+        return;
+      }
       const file = await pickOpenFile(["json"], "RF Workbench project");
       if (!file) return;
       const parsed = JSON.parse(file.text) as Project;
       if (parsed.schema_version !== 1 || !parsed.requirements) {
         throw new Error("This is not an RF Workbench project file (schema version 1 expected).");
       }
-      store.project = parsed;
-      store.synthesis = parsed.synthesis;
-      store.realized = parsed.realized;
-      store.simulation = null;
-      store.analysis = null;
-      store.power = parsed.power_report;
-      store.comparison = null;
-      store.tuning = null;
-      store.measurement = parsed.measurements[0] ?? null;
-      if (parsed.settings?.realize) store.realize = parsed.settings.realize;
+      applyProject(parsed);
       setToast(`Opened ${file.name}.`, "good");
-      store.view = "design";
-      refresh();
     } catch (error) {
       setToast(errorText(error), "bad");
     }

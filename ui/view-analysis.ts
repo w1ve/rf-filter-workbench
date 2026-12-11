@@ -3,7 +3,7 @@
 import { call } from "./api";
 import { ResponseChart } from "./chart";
 import type { Trace } from "./chart";
-import { cap, cutoffHz, cxPhase, dateOf, db, esc, familyLabel, hz, ind, mag, mhz, num, pct, responseLabel } from "./format";
+import { cap, cutoffHz, cxPhase, dateOf, db, esc, familyLabel, hz, ind, mag, mhz, num, onGrid, pct, responseLabel } from "./format";
 import { pickOpenFile, pickSaveFile } from "./files";
 import { writeS2p } from "./touchstone";
 import { errorText, refresh, setToast, store, touchProject, addRevision } from "./store";
@@ -65,24 +65,7 @@ function s11Db(sweep: Sweep): number[] {
 
 /** Model |S21| in dB, interpolated onto another frequency grid (NaN outside). */
 function resample(model: Sweep, targets: number[]): number[] {
-  const xs = model.frequencies;
-  const ys = s21Db(model);
-  const out: number[] = [];
-  let j = 0;
-  for (const t of targets) {
-    if (t < xs[0] || t > xs[xs.length - 1]) {
-      out.push(Number.NaN);
-      continue;
-    }
-    while (j < xs.length - 2 && xs[j + 1] < t) j += 1;
-    const x0 = xs[j];
-    const x1 = xs[j + 1] ?? x0;
-    const y0 = ys[j];
-    const y1 = ys[j + 1] ?? y0;
-    const k = x1 === x0 ? 0 : (t - x0) / (x1 - x0);
-    out.push(y0 + k * (y1 - y0));
-  }
-  return out;
+  return onGrid(model.frequencies, s21Db(model), targets);
 }
 
 /** True when the measurement covers the whole stopband the requirement names. */
@@ -242,12 +225,12 @@ export function renderSimulation(root: HTMLElement): void {
         ? [
             { id: "s21", label: "S21 realised", unit: " dB", color: "#f0aa30", values: s21Db(sweep), visible: keep["s21"] ?? true, width: 2 },
             { id: "s11", label: "S11 realised", unit: " dB", color: "#49c2d8", values: s11Db(sweep), visible: keep["s11"] ?? true },
-            { id: "ideal", label: "S21 ideal", unit: " dB", color: "#57c68c", values: s21Db(ideal), visible: keep["ideal"] ?? false, dashed: true },
+            { id: "ideal", label: "S21 ideal", unit: " dB", color: "#57c68c", values: resample(ideal, sweep.frequencies), visible: keep["ideal"] ?? false, dashed: true },
           ]
         : [
             { id: "s21p", label: "S21 phase", unit: "\u00b0", color: "#f0aa30", values: phase(sweep), visible: keep["s21p"] ?? true, width: 2 },
             { id: "s11p", label: "S11 phase", unit: "\u00b0", color: "#49c2d8", values: phase11(sweep), visible: keep["s11p"] ?? true },
-            { id: "idealp", label: "S21 ideal phase", unit: "\u00b0", color: "#57c68c", values: phase(ideal), visible: keep["idealp"] ?? false, dashed: true },
+            { id: "idealp", label: "S21 ideal phase", unit: "\u00b0", color: "#57c68c", values: onGrid(ideal.frequencies, ideal.s21.map(cxPhase), sweep.frequencies), visible: keep["idealp"] ?? false, dashed: true },
           ];
 
     let traces = build(simPlot);

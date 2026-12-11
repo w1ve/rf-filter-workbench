@@ -46,10 +46,15 @@ export async function pickOpenFile(
   });
 }
 
+/**
+ * Ask for a save path. With `content` it also writes the file through
+ * `write_export`; with `null` the caller writes it itself (the project save uses
+ * `save_project`, so the engine keeps ownership of the format).
+ */
 export async function pickSaveFile(
   defaultName: string,
   extensions: string[],
-  content: string,
+  content: string | null,
   filterName = "Data files",
 ): Promise<string | null> {
   if (isTauri) {
@@ -60,12 +65,25 @@ export async function pickSaveFile(
     if (!path) return null;
     const resolved = typeof path === "string" ? path : ((path as unknown as { path?: string }).path ?? "");
     if (!resolved) return null;
-    await call<string>("write_export", { path: resolved, content });
+    if (content !== null) await call<string>("write_export", { path: resolved, content });
     return resolved;
   }
+  if (content === null) return null;
   const { download } = await import("./format");
   download(defaultName, content);
   return defaultName;
+}
+
+/** Ask for a file to read; the caller decides how to read it. */
+export async function pickOpenPath(extensions: string[], filterName = "Data files"): Promise<string | null> {
+  if (!isTauri) return null;
+  const selected = await open({
+    multiple: false,
+    directory: false,
+    filters: [{ name: filterName, extensions }],
+  });
+  if (!selected) return null;
+  return typeof selected === "string" ? selected : ((selected as unknown as { path?: string }).path ?? null);
 }
 
 export async function pickDirectory(): Promise<string | null> {
