@@ -12,6 +12,8 @@ export interface Trace {
   visible: boolean;
   dashed?: boolean;
   width?: number;
+  /** Shown after the value in the readout and the marker row. */
+  unit?: string;
 }
 
 interface MarkerLine {
@@ -256,7 +258,7 @@ export class ResponseChart {
         cross.select<SVGLineElement>("line.v").attr("x1", px).attr("x2", px);
         const rows = this.traces
           .filter((t) => t.visible)
-          .map((t) => `${t.label}: ${(t.values[i] ?? Number.NaN).toFixed(2)}`);
+          .map((t) => `${t.label}: ${(t.values[i] ?? Number.NaN).toFixed(2)}${t.unit ?? ""}`);
         readout.style.display = "block";
         readout.textContent = `${hz(f, 4)}\n${rows.join("\n")}`;
         const rect = this.svgHost.getBoundingClientRect();
@@ -378,7 +380,7 @@ export class ResponseChart {
         const i = this.nearestIndex(m.freq);
         const values = this.traces
           .filter((t) => t.visible)
-          .map((t) => `<span class="dim">${t.label.split(" ")[0]}</span> ${(t.values[i] ?? Number.NaN).toFixed(2)}`)
+          .map((t) => `<span class="dim">${t.label.split(" ")[0]}</span> ${(t.values[i] ?? Number.NaN).toFixed(2)}${t.unit ?? ""}`)
           .join(" · ");
         return `<span class="marker">${hz(m.freq, 4)} ${values}
           <button data-remove-marker="${m.id}" title="Remove marker">&times;</button></span>`;

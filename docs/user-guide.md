@@ -47,6 +47,12 @@ response available as a dashed trace. Wheel zooms, drag pans, click places a
 marker; the marker row keeps the value at each marker. Export the visible traces
 as CSV.
 
+The plot switch offers **Magnitude, dB** and **Phase, degrees**. The phase plot
+draws the phase of S21 and S11 (and the ideal S21 phase) on the same frequency
+axis, wrapped to ±180°. Each trace keeps its own on/off state, so a phase trace
+hidden in one mode stays hidden. The marker row shows the unit of the current
+mode.
+
 **Tolerance envelope** runs a Monte Carlo analysis over component tolerances,
 shows the 5–95 % envelope, the pass rate and the sensitivity ranking.
 

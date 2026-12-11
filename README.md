@@ -7,6 +7,11 @@ Copyright (c) 2026 Gerry Hull, W1VE, Downeast Skunkworks. MIT licensed.
 
 ![Filter designer](docs/screenshots/designer-synthesised.png)
 
+![Magnitude response](docs/screenshots/simulation-magnitude.png)
+
+S21 and S11 phase are one click away: the same chart plots phase in degrees,
+wrapped to ±180°, with the same zoom, pan and markers.
+
 ## What it does
 
 * **Synthesis** of low-pass, high-pass, band-pass and band-stop ladders from

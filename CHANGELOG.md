@@ -29,6 +29,8 @@ First implementation of the workbench.
 * Tauri shell with 38 typed commands, native dialogs and per-platform storage.
 * D3 charts with zoom, pan, crosshair, markers, trace toggles and CSV export;
   clickable SVG schematic.
+* Simulation plot switch: S21 and S11 magnitude in dB, or phase in degrees,
+  with per-trace visibility kept across the two modes.
 * Browser demo generated from the engine (`public/demo.json`).
 * 103 engine tests and 19 device tests; CI for Windows, macOS and Ubuntu.
 * Android build configuration, USB host declarations, manifest patch tool,

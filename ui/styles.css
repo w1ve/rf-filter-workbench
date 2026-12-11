@@ -347,6 +347,12 @@ td.mono, .mono { font-family: var(--mono); }
 .tab.active { color: var(--text); border-bottom-color: var(--amber); }
 .badge-dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; margin-right: 6px; }
 
+.seg { display: inline-flex; }
+.seg .btn { border-radius: 0; }
+.seg .btn:first-child { border-radius: 5px 0 0 5px; }
+.seg .btn:last-child { border-radius: 0 5px 5px 0; margin-left: -1px; }
+.seg .btn.active { background: #f0aa30; border-color: #f0aa30; color: #10161c; font-weight: 600; }
+
 /* ---------- Print ---------- */
 @media print {
   body { background: #fff; color: #111; overflow: visible; }

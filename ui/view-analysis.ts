@@ -3,7 +3,7 @@
 import { call } from "./api";
 import { ResponseChart } from "./chart";
 import type { Trace } from "./chart";
-import { cap, cutoffHz, dateOf, db, esc, familyLabel, hz, ind, mag, mhz, num, pct, responseLabel } from "./format";
+import { cap, cutoffHz, cxPhase, dateOf, db, esc, familyLabel, hz, ind, mag, mhz, num, pct, responseLabel } from "./format";
 import { pickOpenFile, pickSaveFile } from "./files";
 import { writeS2p } from "./touchstone";
 import { errorText, refresh, setToast, store, touchProject, addRevision } from "./store";
@@ -108,6 +108,9 @@ function isMock(record: MeasurementRecord | null): boolean {
 // Simulation
 // ---------------------------------------------------------------------------
 
+// Which plot the simulation view shows; kept across re-renders of the view.
+let simPlot: "mag" | "phase" = "mag";
+
 export function renderSimulation(root: HTMLElement): void {
   disposeCharts();
   const synth = store.synthesis;
@@ -136,6 +139,10 @@ export function renderSimulation(root: HTMLElement): void {
       <div class="chart-toolbar">
         <div class="legend" id="sim-legend"></div>
         <span class="spacer"></span>
+        <div class="seg" id="sim-mode" role="group" aria-label="Plot">
+          <button class="btn small" data-mode="mag" aria-pressed="true">Magnitude, dB</button>
+          <button class="btn small" data-mode="phase" aria-pressed="false">Phase, degrees</button>
+        </div>
         <button class="btn small" id="sim-fit">Fit</button>
         <button class="btn small" id="sim-clear">Clear markers</button>
         <span class="tiny dim">Wheel zooms, drag pans, click places a marker.</span>
@@ -225,39 +232,65 @@ export function renderSimulation(root: HTMLElement): void {
 
   if (sweep) {
     const chart = new ResponseChart(qs<HTMLElement>("#sim-chart"), 420);
-    const traces: Trace[] = [
-      { id: "s21", label: "S21 realised (dB)", color: "#f0aa30", values: s21Db(sweep), visible: true, width: 2 },
-      { id: "s11", label: "S11 realised (dB)", color: "#49c2d8", values: s11Db(sweep), visible: true },
-      {
-        id: "ideal",
-        label: "S21 ideal (dB)",
-        color: "#57c68c",
-        values: s21Db(store.idealSweep ?? sweep),
-        visible: false,
-        dashed: true,
-      },
-    ];
-    chart.setYLabel("Magnitude (dB)");
+    const ideal = store.idealSweep ?? sweep;
+    const phase = (s: Sweep): number[] => s.s21.map(cxPhase);
+    const phase11 = (s: Sweep): number[] => s.s11.map(cxPhase);
+    const keep: Record<string, boolean> = {};
+
+    const build = (mode: "mag" | "phase"): Trace[] =>
+      mode === "mag"
+        ? [
+            { id: "s21", label: "S21 realised", unit: " dB", color: "#f0aa30", values: s21Db(sweep), visible: keep["s21"] ?? true, width: 2 },
+            { id: "s11", label: "S11 realised", unit: " dB", color: "#49c2d8", values: s11Db(sweep), visible: keep["s11"] ?? true },
+            { id: "ideal", label: "S21 ideal", unit: " dB", color: "#57c68c", values: s21Db(ideal), visible: keep["ideal"] ?? false, dashed: true },
+          ]
+        : [
+            { id: "s21p", label: "S21 phase", unit: "\u00b0", color: "#f0aa30", values: phase(sweep), visible: keep["s21p"] ?? true, width: 2 },
+            { id: "s11p", label: "S11 phase", unit: "\u00b0", color: "#49c2d8", values: phase11(sweep), visible: keep["s11p"] ?? true },
+            { id: "idealp", label: "S21 ideal phase", unit: "\u00b0", color: "#57c68c", values: phase(ideal), visible: keep["idealp"] ?? false, dashed: true },
+          ];
+
+    let traces = build(simPlot);
+    const legend = qs<HTMLElement>("#sim-legend");
+    const paint = (): void => {
+      chart.setYLabel(simPlot === "mag" ? "Magnitude (dB)" : "Phase (degrees)");
+      chart.setData(sweep.frequencies, traces);
+      legend.innerHTML = traces
+        .map(
+          (t) =>
+            `<span class="legend-item${t.visible ? "" : " off"}" data-trace="${t.id}"><span class="swatch" style="background:${t.color}"></span>${esc(t.label)}</span>`,
+        )
+        .join("");
+      qsa<HTMLElement>("[data-trace]", legend).forEach((item) => {
+        item.addEventListener("click", () => {
+          const id = item.dataset["trace"]!;
+          const trace = traces.find((t) => t.id === id);
+          if (!trace) return;
+          trace.visible = !trace.visible;
+          keep[id] = trace.visible;
+          item.classList.toggle("off", !trace.visible);
+          chart.setTraceVisible(id, trace.visible);
+        });
+      });
+      qsa<HTMLButtonElement>("#sim-mode [data-mode]").forEach((btn) => {
+        const on = btn.dataset["mode"] === simPlot;
+        btn.classList.toggle("active", on);
+        btn.setAttribute("aria-pressed", String(on));
+      });
+    };
+
     chart.setBands(passBands(req));
-    chart.setData(sweep.frequencies, traces);
+    paint();
     charts.push(chart);
 
-    const legend = qs<HTMLElement>("#sim-legend");
-    legend.innerHTML = traces
-      .map(
-        (t) =>
-          `<span class="legend-item" data-trace="${t.id}"><span class="swatch" style="background:${t.color}"></span>${esc(t.label)}</span>`,
-      )
-      .join("");
-    qsa<HTMLElement>("[data-trace]", legend).forEach((item) => {
-      item.addEventListener("click", () => {
-        const id = item.dataset["trace"]!;
-        const trace = traces.find((t) => t.id === id)!;
-        trace.visible = !trace.visible;
-        item.classList.toggle("off", !trace.visible);
-        chart.setTraceVisible(id, trace.visible);
+    qsa<HTMLButtonElement>("#sim-mode [data-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        simPlot = btn.dataset["mode"] === "phase" ? "phase" : "mag";
+        traces = build(simPlot);
+        paint();
       });
     });
+
     el("#sim-fit")?.addEventListener("click", () => chart.fit());
     el("#sim-clear")?.addEventListener("click", () => chart.clearMarkers());
     el("#sim-csv")?.addEventListener("click", () => {
