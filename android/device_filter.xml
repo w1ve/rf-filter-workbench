@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  USB devices Android may offer to RF Workbench when they are attached.
+
+  1155 / 22336 = 0x0483 / 0x5740  STM32 virtual COM port: NanoVNA-H, -H4, -F.
+                                   Also used by tinySA and other instruments, so
+                                   the application asks the user to confirm.
+  1204 / 8     = 0x04b4 / 0x0008  Cypress/Infineon serial: NanoVNA V2, SAA-2,
+                                   SAA-2N, LiteVNA.
+-->
+<resources>
+    <usb-device vendor-id="1155" product-id="22336" />
+    <usb-device vendor-id="1204" product-id="8" />
+</resources>

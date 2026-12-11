@@ -1,0 +1,28 @@
+[workspace]
+resolver = "2"
+members = ["crates/rf-core", "crates/rf-devices", "src-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.92"
+license = "MIT"
+authors = ["Gerry Hull (W1VE)", "Downeast Skunkworks"]
+repository = "https://github.com/w1ve/rfworkbench"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+rf-core = { path = "crates/rf-core" }
+# Serial support is opt-in for the application so that Android builds do not
+# pull in a desktop-only serial implementation. The crate's own tests and
+# examples still build with its default features.
+rf-devices = { path = "crates/rf-devices", default-features = false }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

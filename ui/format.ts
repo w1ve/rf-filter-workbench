@@ -1,0 +1,145 @@
+// Display formatting. The engine works in SI units; only this file converts.
+
+const PREFIXES: Array<[number, string]> = [
+  [1e9, "G"],
+  [1e6, "M"],
+  [1e3, "k"],
+  [1, ""],
+  [1e-3, "m"],
+  [1e-6, "u"],
+  [1e-9, "n"],
+  [1e-12, "p"],
+];
+
+export function si(value: number | null | undefined, unit: string, digits = 3): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "--";
+  const a = Math.abs(value);
+  if (a === 0) return `0 ${unit}`.trim();
+  for (const [scale, prefix] of PREFIXES) {
+    if (a >= scale) {
+      const scaled = value / scale;
+      return `${scaled.toFixed(digits)} ${prefix}${unit}`.trim();
+    }
+  }
+  return `${(value / 1e-12).toFixed(digits)} p${unit}`.trim();
+}
+
+export function hz(value: number | null | undefined, digits = 4): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "--";
+  if (Math.abs(value) >= 1e6) return `${(value / 1e6).toFixed(digits)} MHz`;
+  if (Math.abs(value) >= 1e3) return `${(value / 1e3).toFixed(digits)} kHz`;
+  return `${value.toFixed(0)} Hz`;
+}
+
+export function mhz(value: number | null | undefined, digits = 4): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "--";
+  return `${(value / 1e6).toFixed(digits)} MHz`;
+}
+
+export function db(value: number | null | undefined, digits = 2): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "--";
+  return `${value.toFixed(digits)} dB`;
+}
+
+export function num(value: number | null | undefined, digits = 2): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "--";
+  return value.toFixed(digits);
+}
+
+export function pct(value: number | null | undefined, digits = 1): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "--";
+  const sign = value > 0 ? "+" : "";
+  return `${sign}${value.toFixed(digits)} %`;
+}
+
+export function ind(value: number | null | undefined): string {
+  return si(value, "H", 3);
+}
+
+export function cap(value: number | null | undefined): string {
+  return si(value, "F", 3);
+}
+
+export function esc(text: unknown): string {
+  return String(text ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+export function dateOf(unix: number | null | undefined): string {
+  if (!unix) return "--";
+  const d = new Date(unix * 1000);
+  return d.toLocaleString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+export function mag(c: { re: number; im: number }): number {
+  return Math.hypot(c.re, c.im);
+}
+
+export function cxDb(c: { re: number; im: number }): number {
+  const m = mag(c);
+  return m <= 0 ? -300 : 20 * Math.log10(m);
+}
+
+export function cxPhase(c: { re: number; im: number }): number {
+  return (Math.atan2(c.im, c.re) * 180) / Math.PI;
+}
+
+export function cutoffHz(req: {
+  family: string;
+  passband_low_hz: number;
+  passband_high_hz: number;
+}): number {
+  if (req.family === "LowPass") return req.passband_high_hz;
+  if (req.family === "HighPass") return req.passband_low_hz;
+  return Math.sqrt(req.passband_low_hz * req.passband_high_hz);
+}
+
+export function familyLabel(f: string): string {
+  switch (f) {
+    case "LowPass": return "Low-pass";
+    case "HighPass": return "High-pass";
+    case "BandPass": return "Band-pass";
+    case "BandStop": return "Band-stop";
+    default: return f;
+  }
+}
+
+export function responseLabel(r: string): string {
+  switch (r) {
+    case "Butterworth": return "Butterworth";
+    case "ChebyshevI": return "Chebyshev I";
+    case "Bessel": return "Bessel";
+    default: return r;
+  }
+}
+
+export function elementLabel(k: string): string {
+  switch (k) {
+    case "Inductor": return "L";
+    case "Capacitor": return "C";
+    case "SeriesLc": return "series LC";
+    case "ParallelLc": return "parallel LC";
+    case "Resistor": return "R";
+    default: return k;
+  }
+}
+
+export function download(name: string, text: string, mime = "text/plain"): void {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

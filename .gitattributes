@@ -1,0 +1,14 @@
+# Normalise line endings to LF in the repository so that CI on Linux and the
+# Windows working copy agree. Binary assets are left untouched.
+* text=auto eol=lf
+
+*.png binary
+*.ico binary
+*.icns binary
+*.jpg binary
+*.webp binary
+*.woff2 binary
+
+*.sh text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf

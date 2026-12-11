@@ -1,0 +1,654 @@
+Agentic Development Prompt: RF Workbench
+
+Amateur Radio RF Filter Design, Construction, Simulation, and NanoVNA Test Platform
+
+You are an autonomous senior RF engineer, Rust systems developer,
+desktop-application architect, and release engineer. Build RF Workbench,
+a production-quality amateur-radio RF filter design and measurement
+application.
+
+Repository: https://github.com/w1ve/rfworkbench
+
+Do not stop at a proposal, mockup, or architecture document. Inspect the
+repository, establish the project, implement the application in working
+increments, add tests and documentation, and configure automated
+cross-platform builds. Make reasonable engineering decisions
+independently, documenting assumptions and unresolved hardware
+questions. Do not claim a feature works until it has been implemented
+and tested.
+
+------------------------------------------------------------------------
+
+1. Product identity and goals
+
+-   Project: RF Workbench
+-   Purpose: Design, construct, simulate, measure, and iteratively
+    optimize amateur-radio RF filters.
+-   Frequency coverage: 1 MHz through 432 MHz.
+-   Author: Gerry Hull, W1VE
+-   Organization: Downeast Skunkworks
+-   Repository: https://github.com/w1ve/rfworkbench
+-   License: MIT
+-   Primary platform: Windows
+-   Also supported: macOS and Linux (Ubuntu)
+-   Hardware: NanoVNA family, with particular attention to NanoVNA-F.
+-   Implementation: Rust application with a Tauri desktop shell and a
+    shared web-based UI.
+-   Charts: D3.js interactive charts and graphs.
+
+Create a polished, technically credible tool for amateur-radio operators
+building practical filters for their stations. It should support HF, 6
+metres, 2 metres, 70 centimetres, and other amateur allocations within
+1–432 MHz. Do not assume that every design is intended for 50 ohms,
+although 50 ohms should be the convenient default.
+
+The application must be useful without a NanoVNA connected. Hardware
+integration adds measurement and tuning capabilities; it must not be a
+prerequisite for design or simulation.
+
+2. Important architecture and packaging requirements
+
+Rust and Tauri
+
+Use Rust for the application core and hardware-facing code. Use Tauri
+for the desktop application shell and a shared frontend so that Windows,
+macOS, and Ubuntu users see the same interface and workflow.
+
+Keep RF calculations, filter synthesis, component models, simulation,
+optimization, project persistence, and instrument abstractions in Rust
+modules. Keep UI presentation in the frontend. Define a stable, typed
+command/event boundary between the frontend and Rust backend.
+
+Use D3.js for interactive RF plots. Do not substitute static screenshots
+or non-interactive chart images. The UI should allow zooming, panning,
+cursor readouts, trace toggling, marker placement, and exporting data.
+
+Single-file distribution
+
+The desired user experience is a simple, self-contained application
+artifact for each operating system: - Windows: preferably a single
+portable executable. - Ubuntu: preferably a single self-contained
+executable or AppImage. - macOS: a distributable application bundle,
+with a DMG or ZIP as appropriate.
+
+Investigate what Tauri and its runtime actually require on each
+platform. Do not falsely describe a multi-file installer or .app bundle
+as a single-file executable. Prefer the closest reliable, maintainable
+packaging option on each OS and document any unavoidable runtime
+dependencies. The build must not require the user to install Rust, Node,
+Python, or development tooling.
+
+Keep the core application self-contained where practical. Bundle
+required frontend assets and application resources. Avoid unnecessary
+external services and runtime downloads.
+
+3. NanoVNA support: multiple versions and protocol adapters
+
+A central requirement is support for different NanoVNA models and
+firmware/API variants, not just one hard-coded NanoVNA-F implementation.
+
+Before implementing protocol support: 1. Research publicly documented
+NanoVNA hardware models, firmware families, host protocols, USB
+interfaces, serial interfaces, and existing open-source host
+implementations. 2. Identify which models expose compatible command sets
+and which require separate protocol adapters. 3. Record source URLs,
+licenses, protocol evidence, known limitations, and tested
+hardware/firmware combinations in docs/nanovna-compatibility.md. 4. Do
+not infer that similarly named devices share the same protocol. 5. Do
+not copy code from projects whose license is incompatible with this
+MIT-licensed project. Protocol facts may be independently implemented;
+comply with source licenses and attribution requirements.
+
+Design a device abstraction, for example:
+
+-   NanoVnaDevice trait
+-   device discovery and identification
+-   capability reporting
+-   connection lifecycle
+-   sweep configuration
+-   calibration status and calibration workflow
+-   acquisition of frequency and complex S-parameter data
+-   firmware/model identification
+-   error reporting and recovery
+
+Implement separate protocol adapters where required. A device profile
+must describe supported operations and limits rather than pretending all
+models support identical functionality.
+
+Support, where the hardware/firmware allows: - USB serial discovery and
+connection - model and firmware identification - sweep start/stop and
+point count - frequency list retrieval - S11 and S21 acquisition - S12
+and S22 when available - complex data, not just magnitude - instrument
+status and capability discovery - calibration guidance and
+calibration-state awareness - reconnect and communication timeout
+handling
+
+Do not silently substitute fabricated values for unsupported
+measurements. Clearly indicate unavailable parameters and capabilities.
+
+Build a hardware-independent transport layer so serial/USB transport and
+model-specific command protocols can be tested independently. Make the
+serial port selectable manually as well as discoverable automatically.
+Provide a diagnostics screen that can export a sanitized communication
+log for troubleshooting.
+
+If a NanoVNA model cannot be identified, offer a safe manual
+model/profile selection and an extensible protocol plugin/adapter
+architecture. Do not send potentially destructive commands during
+probing.
+
+Provide a mock instrument and recorded test fixtures so development, CI,
+and UI testing do not require physical hardware.
+
+4. RF filter design requirements
+
+Support practical amateur-radio filters from 1 MHz to 432 MHz.
+
+Initial filter families: - Low-pass - High-pass - Band-pass - Band-stop
+/ notch
+
+Initial response types: - Butterworth - Chebyshev Type I - Bessel, where
+suitable synthesis is available - Elliptic/Cauer as a later capability
+if implementation quality and verification justify it
+
+Support: - LC ladder networks - Series and shunt resonator
+arrangements - Common practical lumped-element topologies -
+User-selectable topology where multiple realizations are possible -
+Automatic order selection based on passband and stopband requirements -
+Manual filter order - Equal or unequal source/load impedances - Default
+50-ohm source and load - Custom input and output impedance - Passband
+ripple - Stopband attenuation - Cutoff frequencies and band edges -
+Center frequency and bandwidth - Insertion-loss goals - Return-loss or
+VSWR goals - Frequency-specific constraints - Component tolerances
+
+The user must be able to enter either a conventional response
+specification or a more direct set of passband/stopband constraints.
+Validate contradictory or impossible specifications and explain the
+issue in useful RF engineering language.
+
+Do not assume textbook prototype scaling alone is sufficient for every
+topology. Validate synthesis algorithms against trusted references,
+independent calculations, and known test cases. Document equations,
+normalization conventions, and units.
+
+5. Component library and practical construction
+
+A key differentiator is translating an ideal filter into components an
+amateur can actually obtain and build.
+
+Inductors
+
+Support hand-wound: - Air-core solenoid inductors - Powdered-iron
+toroidal inductors - Ferrite toroidal inductors
+
+For each inductor, calculate and display, as applicable: - Target
+inductance - Core manufacturer/type/material - Core dimensions - AL
+value and units - Turns required - Wire type and gauge/diameter -
+Winding diameter and length - Winding spacing and geometry - Estimated Q
+and losses - Estimated parasitic capacitance - Self-resonant frequency -
+Estimated current and thermal constraints - Relevant uncertainty and
+model limitations
+
+Allow manual entry of cores and their measured or datasheet parameters.
+Include an editable core database, but do not invent manufacturer
+specifications. Clearly distinguish verified catalog data, user-entered
+values, and estimates. Make it easy to add a core by entering its AL
+value and dimensions.
+
+The design engine must consider the validity of a core material at the
+selected frequency. Warn when a core is inappropriate or when the model
+is insufficient to predict performance.
+
+For air-core coils, provide a documented inductance calculation and show
+the assumptions and limitations. Offer practical construction dimensions
+and winding guidance.
+
+Capacitors
+
+Support practical RF capacitor technologies, including: - C0G/NP0
+ceramic - Silver mica - RF-rated ceramic - Appropriate film capacitors
+
+Store capacitance, tolerance, voltage rating, RF current or dissipation
+data when known, package/construction information, and source. Allow the
+user to define their own inventory.
+
+Calculate suitable series and parallel combinations from available
+standard values. Account for tolerance and relevant ESR/ESL where data
+is available.
+
+Standard component optimization
+
+Do not independently round ideal component values and assume the
+resulting circuit remains correct.
+
+Instead: 1. Synthesize the ideal network. 2. Select practical standard
+values and available component combinations. 3. Re-simulate the complete
+realizable network. 4. Optimize component choices against the original
+response requirements. 5. Report the difference between ideal and
+realizable performance.
+
+Allow the user to specify preferred E-series values, available
+inventory, preferred core families, and construction constraints.
+Provide a mode that prioritizes parts already in the user’s inventory.
+
+6. Simulation and RF network analysis
+
+Implement a real RF network simulation engine in Rust.
+
+At minimum: - Complex impedance and admittance calculations - ABCD/chain
+matrices for cascaded two-port networks - S-parameter conversion for
+specified source and load reference impedances - S11, S21, S12, and S22
+when applicable - Frequency sweeps - Component Q and loss models -
+Capacitor ESR/ESL where data is available - Inductor series resistance
+and parasitic capacitance where data is available - Component tolerance
+analysis - Sensitivity analysis
+
+Show: - S21 magnitude and phase - S11 magnitude and phase - Return
+loss - Insertion loss - SWR/VSWR - Stopband rejection - Passband
+ripple - Group delay where meaningful - Impedance information and Smith
+chart if practical
+
+Use correct definitions and clearly label dB, degrees, ohms, and
+frequency units. Do not label return loss and reflection coefficient
+interchangeably.
+
+Model limitations must be visible. At VHF/UHF, parasitics, lead length,
+layout, enclosure, coupling, and distributed effects become increasingly
+important. Warn the user when a lumped-element model is likely to be
+unreliable. Do not imply that a schematic-level simulation predicts a
+physically built filter perfectly.
+
+A future extension may include enclosure and physical-layout effects,
+but do not make full 3D electromagnetic simulation a requirement for the
+first release.
+
+7. Schematic generation and build documentation
+
+Generate a clean, readable electrical schematic from the actual
+realizable component network.
+
+Requirements: - Conventional resistor, capacitor, inductor, ground,
+port, and connection symbols - Reference designators (L1, C1, etc.) -
+Actual selected values - Input/output port impedances - Ground
+connections and topology - Component annotations - Clear signal
+direction - Legible layout at normal zoom and on printed pages
+
+The schematic must represent the actual selected network, not merely an
+ideal prototype.
+
+Clicking a component in the schematic should open its details and
+construction instructions. For an inductor, show the core, turns, wire
+gauge, dimensions, and calculation assumptions. For a capacitor, show
+the selected value, tolerance, rating, and any parallel/series
+combination.
+
+Provide: - SVG export - PDF export - A component/build list - A
+printable construction sheet - Project file export/import
+
+Use an appropriate schematic renderer or create a maintainable
+vector-based renderer. Do not draw a fake schematic as a decorative UI
+illustration.
+
+8. NanoVNA measurement and automated test workflow
+
+The application should make measurement a natural continuation of the
+design/build process.
+
+Workflow: 1. Open a saved design. 2. Connect to a supported NanoVNA. 3.
+Confirm model, firmware, and capabilities. 4. Prompt the user to connect
+the filter and appropriate test cables. 5. Guide the user through
+calibration or verify calibration status. 6. Configure a sweep
+appropriate to the design. 7. Acquire supported S-parameter data. 8.
+Store the raw measurement and metadata in the project. 9. Compare
+measurement with the simulated response. 10. Produce a test report.
+
+Allow manual adjustment of sweep start, stop, points, and other
+supported instrument parameters. Use the instrument’s actual
+capabilities and point limits.
+
+Calibration is critical. Never claim a measurement is calibrated merely
+because the device is connected. Explain calibration plane, standards,
+cable effects, and the need to recalibrate when the setup changes. Make
+calibration status and warnings conspicuous.
+
+Use the correct reference impedance for the measurement. Preserve
+complex S-parameter data and raw frequency points. Support importing
+Touchstone .s1p and .s2p files, and export measured data to Touchstone
+when possible.
+
+Comparison and test report
+
+Overlay simulated and measured traces in D3 charts: - Simulated S21 and
+measured S21 - Simulated S11 and measured S11 - Other S-parameters when
+available
+
+Calculate and report: - Measured insertion loss in the passband - Return
+loss - SWR - Passband edges - Cutoff frequencies - Stopband attenuation
+at user-specified frequencies - Bandwidth and center frequency for
+band-pass filters - Deviations from design targets
+
+Use marker/cursor readouts, zoom, pan, trace visibility controls, and
+export. The user should be able to inspect exact values at any
+frequency.
+
+Store measurement conditions: device model, firmware, sweep settings,
+calibration information, date/time, reference impedance, and relevant
+notes.
+
+9. Measurement-guided tuning and optimization
+
+Implement an iterative workflow that uses actual measurements to suggest
+changes.
+
+Example: the target low-pass cutoff is 30 MHz but the measured cutoff is
+28.5 MHz. The application should compare the measured response with the
+model and identify plausible component adjustments.
+
+Requirements: - Never recommend a component change solely from one
+unexplained discrepancy. - Use the circuit model and measured data
+together. - Explain which component(s) are influential and why. -
+Estimate the expected effect of a proposed change. - Re-simulate the
+proposed network before recommending it. - Let the user accept or reject
+each change. - Preserve the previous design and measurement as a
+revision. - After the physical change, allow a new measurement and
+comparison.
+
+Use a numerical optimizer where appropriate, but keep the result
+explainable. Optimize against user-defined goals, not just a single
+cutoff point. Do not automatically control a soldering or tuning
+mechanism; all physical changes are performed by the user.
+
+10. RF power handling and safety engineering
+
+Include a power-handling analysis appropriate to amateur-radio
+transmitter applications.
+
+Estimate and display, where supported by the model: - Peak and RMS
+voltage across capacitors - Peak and RMS current through components -
+Inductor current - Coil conductor loss and heating estimate - Core flux
+density and saturation margin when material data supports it - Capacitor
+voltage and RF-current margins - Dissipation and thermal assumptions -
+Connector and conductor considerations
+
+Allow the user to specify: - RF output power - CW, SSB, FM, digital, or
+other operating mode/duty-cycle assumptions - Peak-envelope power where
+relevant - Ambient temperature - Desired design margin
+
+Clearly distinguish calculated estimates from verified ratings. Do not
+promise or certify a power rating from a schematic calculation. Explain
+that NanoVNA measurements are low-power small-signal measurements and
+cannot validate high-power operation. High-power testing requires
+appropriate rated equipment, safe procedures, and suitable dummy
+loads/attenuators/couplers. Include appropriate warnings against
+connecting transmitter power directly to a NanoVNA.
+
+11. Amateur-radio usability
+
+Include useful presets and workflows for amateur radio: - 160m, 80m,
+60m, 40m, 30m, 20m, 17m, 15m, 12m, 10m - 6m - 2m - 70cm
+
+Use configurable band-edge presets rather than hard-coding regulatory
+assumptions into the RF engine. Clearly distinguish amateur band presets
+from filter specifications. The user must be able to edit frequencies
+for their jurisdiction and intended use.
+
+Include practical filter applications: - Transmitter harmonic low-pass
+filters - Receiver preselectors - Band-pass filters - Band-reject/notch
+filters - Station band isolation and interference reduction -
+Transverter input/output filtering - Contest-station filtering
+
+Provide sensible 50-ohm defaults and convenient amateur-radio presets,
+but retain custom impedance support.
+
+12. User interface and interaction design
+
+Use Tauri with one shared frontend across Windows, macOS, and Ubuntu.
+Use D3.js for interactive charts.
+
+Create a professional engineering interface, not a generic dashboard
+template.
+
+Suggested main navigation: 1. Projects 2. Filter Designer 3. Components
+& Inventory 4. Schematic 5. Simulation 6. NanoVNA 7. Measurement &
+Tuning 8. Reports 9. Settings / Diagnostics
+
+The central design workflow should be understandable: Specify →
+Synthesize → Select Components → Simulate → Build → Measure → Tune →
+Save/Report
+
+Use responsive layouts and keyboard-friendly controls. Provide useful
+validation, units, tooltips, contextual help, and clear error messages.
+Avoid making the user navigate through many modal dialogs for ordinary
+design work.
+
+D3 charts should support: - Zoom and pan - Crosshair/cursor readouts -
+Frequency and amplitude readouts - Multiple selectable traces -
+Simulated/measured overlays - Markers and delta measurements - Axis
+scaling and units - Trace visibility - Data export
+
+The same functional interface must be available on all supported
+platforms. Platform-specific behavior should be limited to native
+integration, packaging, and hardware discovery.
+
+13. Project file format and persistence
+
+Create a versioned project format. Prefer a documented JSON-based format
+or a ZIP container with a JSON manifest and associated measurement data.
+
+Persist: - Original requirements - Synthesis method and topology - Ideal
+component values - Actual selected component values - Component metadata
+and provenance - Core and wire details - Simulation settings and results
+as appropriate - Schematic configuration - Measurement data and
+metadata - Calibration notes/status - Design revisions and tuning
+history - User notes
+
+Provide schema versioning and migrations. Projects must remain portable
+between Windows, macOS, and Linux.
+
+Use SQLite for local component inventory and application preferences if
+appropriate, but do not make a user’s project depend on an inaccessible
+database on another computer.
+
+14. Testing and engineering quality
+
+This is RF engineering software. Mathematical correctness is more
+important than visual polish.
+
+Create: - Unit tests for every synthesis family - Tests for impedance
+scaling - Tests for low-pass/high-pass/band-pass/band-stop
+transformations - Tests for ABCD and S-parameter calculations - Tests
+for complex arithmetic and dB conversions - Tests for standard-value
+selection - Tests for inductor calculations - Tests for component
+parasitics - Tests for Touchstone parsing and writing - Protocol adapter
+tests using fixtures and mock devices - Integration tests for
+design-to-simulation workflow - Frontend tests for important user
+flows - Cross-platform build checks
+
+Use independent reference calculations and published engineering
+examples to validate filter responses. Add regression fixtures for known
+designs. Include tolerances in tests where numerical methods require
+them.
+
+Use SI units internally. Make unit conversions explicit at UI
+boundaries. Avoid mixing MHz and Hz, pF and F, or dBm and watts in
+internal calculations.
+
+Document assumptions, equations, numerical methods, and model
+limitations.
+
+15. GitHub repository and CI/CD
+
+Set up the GitHub repository for a public MIT-licensed project.
+
+Create: - README.md - LICENSE (MIT) - CONTRIBUTING.md -
+CODE_OF_CONDUCT.md (standard contributor covenant, if appropriate) -
+SECURITY.md - CHANGELOG.md - docs/ for architecture, RF theory, NanoVNA
+compatibility, build instructions, and user guide - .github/workflows/
+for CI and release automation
+
+Use GitHub Actions to: - Run formatting checks (cargo fmt --check) - Run
+Rust linting (cargo clippy) - Run Rust tests - Run frontend checks and
+tests - Build on Windows - Build on macOS - Build on Ubuntu - Package
+platform artifacts - Publish release artifacts when a version tag is
+pushed
+
+Use a build matrix and pin or constrain toolchain versions
+appropriately. Cache dependencies safely. Ensure CI is reproducible and
+does not depend on a developer’s local machine.
+
+Code signing
+
+The requirement is to sign release artifacts using a free signing
+service/tool integrated with GitHub Actions, where available.
+
+Research current options before choosing one. Evaluate options such as
+Sigstore/cosign for artifact provenance and signing, and any genuinely
+free code-signing program available to eligible open-source projects
+(for example, a foundation-sponsored service). Verify current
+eligibility, supported platforms, trust model, and whether it provides
+OS-recognized code signing or only artifact attestations.
+
+Important distinctions: - A checksum is not a digital signature. - An
+artifact attestation is not necessarily an OS-trusted application
+signature. - Signing a Windows executable, signing/notarizing a macOS
+application, and signing Linux release artifacts are different tasks. -
+Do not claim that Windows SmartScreen or macOS Gatekeeper warnings will
+disappear unless the relevant signing/notarization requirements are
+actually met. - Do not commit private signing keys, certificates,
+passwords, or tokens. - Use GitHub Actions secrets or supported OIDC
+flows. - If free OS-trusted signing is unavailable for a platform,
+explain the limitation clearly and still provide verifiable release
+checksums and provenance/signatures where possible.
+
+Automate signing/notarization only where it is genuinely supported and
+securely configured. Document any one-time maintainer enrollment or
+approval steps that Gerry must complete.
+
+16. MIT licensing and third-party dependencies
+
+Use the MIT License for RF Workbench itself, with copyright attribution
+to Gerry Hull / Downeast Skunkworks.
+
+Audit all dependencies, frontend packages, icons, fonts, protocol
+references, and bundled assets for license compatibility. Maintain a
+third-party notices file. Do not silently incorporate GPL code or assets
+into the project. Where a dependency has a license that creates
+uncertainty, investigate and document before adoption.
+
+17. Development approach and deliverables
+
+Work incrementally, keeping the main branch buildable.
+
+Phase 0 — Repository reconnaissance and technical plan
+
+-   Inspect the repository and existing contents.
+-   Confirm current Tauri/Rust/frontend versions and supported build
+    targets.
+-   Research NanoVNA protocols and device variants.
+-   Research free signing options and their current constraints.
+-   Write architecture and compatibility documents.
+-   Create a prioritized implementation plan with explicit risks.
+
+Phase 1 — Working application foundation
+
+-   Initialize Tauri and Rust project.
+-   Create shared cross-platform UI.
+-   Add project persistence.
+-   Add D3 plotting infrastructure with synthetic sample data.
+-   Add CI builds for Windows, macOS, and Ubuntu.
+-   Add MIT license and project documentation.
+
+Phase 2 — First usable filter design
+
+-   Implement low-pass Butterworth and Chebyshev synthesis.
+-   Support 50-ohm and custom source/load impedances.
+-   Implement LC ladder topology.
+-   Implement ideal and realizable component values.
+-   Add air-core and powdered-iron toroid calculations.
+-   Add capacitor selection.
+-   Generate a real schematic.
+-   Implement network simulation and interactive D3 response charts.
+-   Add engineering validation tests.
+
+Phase 3 — NanoVNA integration
+
+-   Implement hardware discovery and transport abstraction.
+-   Implement the first verified NanoVNA-F adapter.
+-   Add additional adapters for other documented NanoVNA variants.
+-   Add mock device and protocol fixtures.
+-   Implement sweep, S-parameter acquisition, calibration guidance, and
+    Touchstone import/export.
+-   Add measured-versus-simulated charts.
+
+Phase 4 — Practical construction and tuning
+
+-   Add editable component/core inventory.
+-   Add component tolerance and parasitic models.
+-   Add power-handling estimates.
+-   Add measurement-guided tuning and revision history.
+-   Add reports and printable build sheets.
+
+Phase 5 — Broader amateur-radio capabilities
+
+-   Add high-pass, band-pass, and notch filters.
+-   Add further response families and topologies.
+-   Add amateur band presets.
+-   Improve diagnostics, documentation, and usability.
+-   Expand NanoVNA compatibility based on verified hardware testing.
+
+At the end of each phase: - Run all relevant tests. - Run formatting and
+lint checks. - Build all available targets. - Update documentation. -
+Summarize implemented features, tests, limitations, and next steps. -
+Commit coherent changes with descriptive commit messages if repository
+permissions allow.
+
+18. Definition of done for the initial usable release
+
+The first meaningful release is not just a GUI shell. It must let a
+user:
+
+1.  Create a project.
+2.  Specify a 1–432 MHz low-pass filter.
+3.  Select Butterworth or Chebyshev response.
+4.  Specify source/load impedance and passband/stopband requirements.
+5.  Synthesize a valid LC ladder.
+6.  Convert ideal values into practical capacitor and inductor choices.
+7.  See how to wind the inductors.
+8.  View and export the actual schematic.
+9.  Simulate and inspect S11/S21 using interactive D3 charts.
+10. Save and reopen the project on any supported OS.
+11. Connect to at least one verified NanoVNA-F protocol implementation,
+    or use a mock device if hardware is unavailable.
+12. Acquire or import measured data and compare it with simulation.
+13. Export a useful engineering/build/test report.
+
+Do not mark the release complete if hardware support is only a
+placeholder. If physical hardware is unavailable during development,
+implement the adapter against documented protocol evidence and fixtures,
+label it as not yet hardware-verified, and provide a clear test plan for
+Gerry.
+
+19. Working principles
+
+-   Favor correctness, maintainability, and explainability over
+    premature feature count.
+-   Keep the RF engine independent of the UI and NanoVNA models.
+-   Keep protocol adapters independent of each other.
+-   Never invent hardware capabilities, component specifications, or
+    measurement results.
+-   Make uncertainty and model limitations visible.
+-   Use clear engineering units and terminology.
+-   Keep the application useful offline.
+-   Do not require a cloud account or telemetry.
+-   Do not collect user data.
+-   Make all external network use explicit and optional.
+-   Keep the project MIT-compatible.
+-   Prefer well-maintained dependencies and avoid unnecessary
+    complexity.
+-   Ask Gerry only when a decision genuinely blocks progress; otherwise
+    make a documented, reversible engineering choice.
+
+Begin by inspecting the repository and producing the Phase 0 findings.
+Then proceed with implementation rather than stopping after the plan.
+
+Additioal: Add full Tauri Android Support,USB-C OTG NsnoVNA Connectivity, USB Host Permissions, chipseet specigic drivers, Signned APKs, and Github Releases sidelosad Distribution

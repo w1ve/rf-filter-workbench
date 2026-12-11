@@ -1,0 +1,30 @@
+[package]
+name = "rfworkbench"
+description = "RF Workbench - amateur-radio RF filter design, simulation and NanoVNA measurement"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "rfworkbench_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde.workspace = true
+serde_json.workspace = true
+rf-core.workspace = true
+# The serial transport is a desktop feature. Android builds disable it with
+# --no-default-features and use the USB host bridge described in docs/android.md.
+rf-devices.workspace = true
+
+[features]
+default = ["desktop-serial"]
+desktop-serial = ["rf-devices/serial"]
