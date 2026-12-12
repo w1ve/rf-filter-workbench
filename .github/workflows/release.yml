@@ -94,12 +94,10 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install SDK packages and NDK
         run: |
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" \
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager "platform-tools" "platforms;android-37" "build-tools;37.0.0" \
                      "ndk;26.1.10909125"
           echo "NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> "$GITHUB_ENV"
 
@@ -136,7 +134,7 @@ jobs:
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          BT="$ANDROID_HOME/build-tools/34.0.0"
+          BT="$ANDROID_HOME/build-tools/37.0.0"
           INPUT=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -1)
           echo "signing $INPUT"
           "$BT/zipalign" -f -p 4 "$INPUT" "$RUNNER_TEMP/aligned.apk"
