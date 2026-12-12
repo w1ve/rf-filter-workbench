@@ -1249,7 +1249,7 @@ pub fn optimize(
         })
         .collect();
     for _ in 0..options.passes.clamp(1, 6) {
-        for s in 0..best.stubs.len() {
+        for (s, bound) in bounds.iter().enumerate().take(best.stubs.len()) {
             let current = best.stubs[s].length_m;
             let mut local_len = current;
             let mut local_err = best_err;
@@ -1258,7 +1258,7 @@ pub fn optimize(
                     continue;
                 }
                 let factor = 1.0 + (k as f64) * step_pct / 100.0;
-                let trial_len = (current * factor).clamp(bounds[s].0, bounds[s].1);
+                let trial_len = (current * factor).clamp(bound.0, bound.1);
                 if trial_len < 0.01 {
                     continue;
                 }

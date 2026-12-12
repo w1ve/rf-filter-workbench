@@ -1031,9 +1031,8 @@ pub fn open_external(url: String) -> CmdResult<()> {
         Ok(s) => Err(format!(
             "The browser did not open the link (exit {}).",
             s.code().unwrap_or(-1)
-        )
-        .into()),
-        Err(e) => Err(format!("Cannot open the link: {e}").into()),
+        )),
+        Err(e) => Err(format!("Cannot open the link: {e}")),
     }
 }
 

@@ -25,6 +25,19 @@ const OPEN_TIMEOUT_MS: u64 = 3_000;
 pub struct AndroidUsbTransport {
     serial: SerialPort<Wry>,
     path: String,
+    /// True after the first binary frame. The plugin's text read returns as
+    /// soon as bytes arrive, but decodes them as UTF-8, so binary frames need
+    /// the byte-exact read. The text read also avoids the plugin's fill mode,
+    /// which would wait for the whole buffer (or the timeout) on every short
+    /// text reply.
+    binary: bool,
+}
+
+/// The V2 family sends frames with control and high bytes; the H family sends
+/// printable ASCII commands ending in `\r`.
+fn looks_binary(data: &[u8]) -> bool {
+    data.iter()
+        .any(|b| (*b < 0x20 && !matches!(*b, b'\r' | b'\n' | b'\t')) || *b >= 0x7f)
 }
 
 impl std::fmt::Debug for AndroidUsbTransport {
@@ -56,12 +69,16 @@ impl AndroidUsbTransport {
         Ok(Self {
             serial,
             path: path.to_string(),
+            binary: false,
         })
     }
 }
 
 impl Transport for AndroidUsbTransport {
     fn write_all(&mut self, data: &[u8]) -> Result<()> {
+        if looks_binary(data) {
+            self.binary = true;
+        }
         self.serial
             .write_binary(self.path.clone(), data.to_vec())
             .map_err(|e| {
@@ -71,14 +88,31 @@ impl Transport for AndroidUsbTransport {
     }
 
     fn read(&mut self, buf: &mut [u8], timeout_ms: u32) -> Result<usize> {
-        let data = self
+        if self.binary {
+            let data = self
+                .serial
+                .read_binary(self.path.clone(), Some(timeout_ms as u64), Some(buf.len()))
+                .map_err(|e| {
+                    DeviceError::Transport(format!(
+                        "Read from USB device {} failed: {e}",
+                        self.path
+                    ))
+                })?;
+            let n = data.len().min(buf.len());
+            buf[..n].copy_from_slice(&data[..n]);
+            return Ok(n);
+        }
+        // Text replies are ASCII. The text read returns each chunk as soon as
+        // it arrives instead of waiting for a full buffer or the timeout.
+        let text = self
             .serial
-            .read_binary(self.path.clone(), Some(timeout_ms as u64), Some(buf.len()))
+            .read(self.path.clone(), Some(timeout_ms as u64), Some(buf.len()))
             .map_err(|e| {
                 DeviceError::Transport(format!("Read from USB device {} failed: {e}", self.path))
             })?;
-        let n = data.len().min(buf.len());
-        buf[..n].copy_from_slice(&data[..n]);
+        let bytes = text.as_bytes();
+        let n = bytes.len().min(buf.len());
+        buf[..n].copy_from_slice(&bytes[..n]);
         Ok(n)
     }
 

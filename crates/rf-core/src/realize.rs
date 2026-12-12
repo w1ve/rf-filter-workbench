@@ -850,7 +850,11 @@ pub fn realize_with_parts(
 
     let compensation_active = stock_ok && opts.optimize && cap_values.iter().any(|v| !v.is_empty());
 
-    for i in 0..net.branches.len() {
+    for (i, slot) in candidate_lists
+        .iter_mut()
+        .enumerate()
+        .take(net.branches.len())
+    {
         let b = &net.branches[i];
         let (value, is_cap) = match tunable_value(b) {
             Some(v) => v,
@@ -893,11 +897,11 @@ pub fn realize_with_parts(
             values.dedup_by(|a, b| same_value(*a, *b));
             values.into_iter().map(|v| combo_at(v, value)).collect()
         };
-        candidate_lists[i] = list;
+        *slot = list;
     }
 
-    for i in 0..net.branches.len() {
-        if candidate_lists[i].is_empty() {
+    for (i, list) in candidate_lists.iter().enumerate().take(net.branches.len()) {
+        if list.is_empty() {
             if let Some((value, _)) = tunable_value(&net.branches[i]) {
                 warnings.push(format!(
                     "{}: no {} value is within {:.0} % of {}. The next preferred value is far away; check the value range.",
@@ -1109,9 +1113,9 @@ pub fn realize_with_parts(
     if choices_stale {
         // The repaired or reverted network uses one value per branch, so the
         // descriptions must match it rather than an earlier combination.
-        for i in 0..net.branches.len() {
+        for (i, choice) in choices.iter_mut().enumerate().take(net.branches.len()) {
             if let Some((value, _)) = tunable_value(&net.branches[i]) {
-                choices[i] = Some(combo_at(value, value));
+                *choice = Some(combo_at(value, value));
             }
         }
     }

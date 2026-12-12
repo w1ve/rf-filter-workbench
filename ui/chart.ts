@@ -43,7 +43,6 @@ export class ResponseChart {
   private svgHost: HTMLDivElement;
   private readout: HTMLDivElement;
   private markerRow: HTMLDivElement;
-  private height: number;
 
   private svg: d3.Selection<SVGSVGElement, unknown, null, undefined> | null = null;
   private plot: d3.Selection<SVGGElement, unknown, null, undefined> | null = null;
@@ -70,15 +69,14 @@ export class ResponseChart {
 
   constructor(host: HTMLElement, height = 440) {
     this.host = host;
-    // A phone screen cannot give a 440 px chart much room. Keep the same plot
-    // and scale it down; the ResizeObserver rebuilds it on a width change.
-    const phone = typeof window !== "undefined" && window.innerWidth <= 560;
-    this.height = phone ? Math.min(height, 300) : height;
     this.root = document.createElement("div");
     this.root.className = "chart-wrap";
     this.svgHost = document.createElement("div");
-    this.svgHost.className = "chart";
-    this.svgHost.style.height = `${this.height}px`;
+    this.svgHost.className = height <= 320 ? "chart small" : "chart";
+    // The stylesheet owns the height (460 px, 320 px below 900 px, 280 px
+    // below 560 px). The ResizeObserver rebuilds the plot when either the
+    // width or that height changes, so a rotated phone and a narrowed window
+    // both get a fitting chart.
     this.readout = document.createElement("div");
     this.readout.className = "readout";
     this.markerRow = document.createElement("div");
@@ -147,20 +145,21 @@ export class ResponseChart {
 
   private build(): void {
     const width = Math.max(this.svgHost.clientWidth, 240);
-    if (width < 40) return;
+    const height = Math.max(this.svgHost.clientHeight, 240);
+    if (width < 40 || height < 40) return;
     this.svgHost.innerHTML = "";
     this.paths.clear();
 
     const svg = d3
       .select(this.svgHost)
       .append("svg")
-      .attr("viewBox", `0 0 ${width} ${this.height}`)
+      .attr("viewBox", `0 0 ${width} ${height}`)
       .attr("width", width)
-      .attr("height", this.height);
+      .attr("height", height);
     this.svg = svg;
 
     this.iw = width - MARGIN.left - MARGIN.right;
-    this.ih = this.height - MARGIN.top - MARGIN.bottom;
+    this.ih = height - MARGIN.top - MARGIN.bottom;
     const iw = this.iw;
     const ih = this.ih;
 

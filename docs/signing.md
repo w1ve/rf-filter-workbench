@@ -1,8 +1,7 @@
 # Signing and distribution
 
-Free signing is only claimed where it genuinely exists. This page separates
-what a project can get for no money from what needs a paid account, and states
-what RF Filter Workbench does in each case.
+This page separates what the workflows really do from what needs a paid
+account. No signature is claimed that the workflow does not make.
 
 ## Windows
 
@@ -14,12 +13,10 @@ what RF Filter Workbench does in each case.
   repository, and signs with a standard (not EV) certificate.
 * A standard signature removes the "Unknown publisher" name. It does **not**
   immediately remove SmartScreen warnings: reputation accrues with downloads.
-* **`actions/attest-build-provenance`** proves which workflow and commit built
-  an artefact. It is not an OS trust signature and does not change SmartScreen.
 
-The release workflow has a SignPath step that runs only when the repository has
-`SIGNPATH_*` secrets. Without them the Windows artefacts are unsigned and the
-release notes say so. No claim of a "trusted" installer is made without it.
+The release workflow does not have a SignPath step. The Windows installers it
+publishes are unsigned, and the release notes say so. Add a SignPath step and
+its `SIGNPATH_*` secrets before you claim a signed installer.
 
 ## macOS
 
@@ -30,15 +27,14 @@ release notes say so. No claim of a "trusted" installer is made without it.
 * Apple grants fee waivers only to non-profit, educational and government
   organisations. A hobby project does not qualify.
 
-The workflow builds an unsigned `.dmg` and the release notes tell macOS users to
-right-click → Open, or to build from source. That is the honest option without
-the paid account.
+The workflow builds an unsigned `.dmg` unless the Apple secrets below are set,
+and the release notes tell macOS users to right-click → Open, or to build from
+source. That is the honest option without the paid account.
 
 ## Linux
 
-No signing is required. The workflow publishes `.deb` and AppImage artefacts
-with a SHA-256 checksum file. A PGP signature of the checksums can be added once
-a maintainer key exists.
+No signing is required. The workflow publishes `.deb` and AppImage files. It
+does not publish a checksum file or a PGP signature.
 
 ## Android
 
@@ -59,28 +55,33 @@ Never commit the keystore. Add these repository secrets:
 | `ANDROID_KEY_ALIAS` | `rfworkbench` |
 | `ANDROID_KEY_PASSWORD` | key password |
 
-The workflow decodes the keystore, writes `key.properties`, builds with
-`npm run tauri android build -- --apk`, then verifies:
+The Android release job decodes the keystore, builds the unsigned release APK,
+aligns it, signs it with `apksigner`, and verifies the result:
 
 ```bash
 "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs \
-    app-release.apk
+    rf-workbench-v0.1.0.apk
 ```
+
+Without `ANDROID_KEYSTORE_BASE64` that job stops with an error, because an
+unsigned release APK cannot be installed. The **Build all platforms** workflow
+is different: it signs its APK with a key generated for that run, so you must
+uninstall an older test build before you install a newer one.
 
 Sideloading: enable "Install unknown apps" for the browser or file manager,
 install the APK, then check **Settings → Apps → RF Filter Workbench → Permissions**.
 Android 11+ also shows a USB attachment prompt the first time a VNA is plugged
 in.
 
-## Checksums and provenance
+## Provenance
 
-Every release lists SHA-256 sums for its artefacts and attaches a build
-provenance attestation (`actions/attest-build-provenance`). Verify an artefact
-with:
+The Windows release job attaches a build provenance attestation
+(`actions/attest-build-provenance`) for the NSIS `.exe` and the MSI. Verify one
+of them with:
 
 ```bash
-sha256sum -c SHA256SUMS.txt
-gh attestation verify rf-workbench_0.1.0_x64-setup.exe --repo w1ve/rfworkbench
+gh attestation verify "RF Filter Workbench_0.1.0_x64-setup.exe" \
+    --repo w1ve/rf-filter-workbench
 ```
 
 Provenance answers "was this built by the release workflow from this commit".

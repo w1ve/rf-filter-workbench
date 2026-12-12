@@ -15,7 +15,8 @@ project uses semantic versioning.
   a drawer with a menu button, the grids stack, charts shrink and wide tables
   scroll inside their card instead of widening the page.
 * A build workflow for Windows, macOS, Linux and Android. It runs on every push
-  to `main` and on demand, and uploads the installers and the APK.
+  to `main` and on demand, and uploads the installers and the APK. The APK is
+  signed with a key generated for that run, so it installs for a test.
 * Commercial capacitor compensation. The designer now tries library capacitor
   values from half to twice the calculated value and re-tunes the hand-wound
   coils for each trial. A set is kept only when the passband stays within
@@ -33,10 +34,12 @@ project uses semantic versioning.
 
 * The serial transport is chosen by target: desktop builds use `serialport`,
   and Android uses `tauri-plugin-serialplugin` with the Rust protocol adapters
-  unchanged. The Android build no longer needs `--no-default-features` or a
+  unchanged. On Android, text replies return as soon as bytes arrive instead of
+  waiting for a full 512-byte buffer, and binary frames use the byte-exact read. The Android build no longer needs `--no-default-features` or a
   manifest patch script.
 * The application window can be made as narrow as 360 px, so the same layout can
-  be checked on a desktop before it goes on a phone.
+  be checked on a desktop before it goes on a phone. Charts take their height
+  from the stylesheet and redraw on a window resize or a phone rotation.
 * The build-list control is now **Match commercial capacitor values and
   re-tune the coils**. The search window still applies to E-series values and
   stocked coils; commercial capacitors use the wider half-to-twice window.

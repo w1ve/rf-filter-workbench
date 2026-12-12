@@ -69,8 +69,8 @@ jobs:
             target/**/release/bundle/**/*.exe
             target/**/release/bundle/**/*.msi
             target/**/release/bundle/**/*.dmg
-            target/**/release/bundle/**/*.deb
-            target/**/release/bundle/**/*.AppImage
+            target/**/release/bundle/deb/*.deb
+            target/**/release/bundle/appimage/*.AppImage
             target/**/release/bundle/**/*.app.tar.gz
             target/**/release/bundle/**/*.app/**
 
@@ -148,6 +148,4 @@ jobs:
         with:
           name: rf-filter-workbench-android
           if-no-files-found: error
-          path: |
-            rf-filter-workbench-test.apk
-            src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: rf-filter-workbench-test.apk
