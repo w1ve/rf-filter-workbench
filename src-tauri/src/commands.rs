@@ -567,7 +567,8 @@ pub async fn connect(
         let device: Box<dyn NanoVnaDevice> = if port == "mock" || protocol == ProtocolChoice::Mock {
             mock_device()
         } else {
-            let transport = crate::usb_serial::AndroidUsbTransport::open(serial, &port)?;
+            let transport =
+                crate::usb_serial::AndroidUsbTransport::open(serial, &port).map_err(err)?;
             open_device(Box::new(transport), protocol, st.device_log.clone())?
         };
         finish_connection(&mut st, device, protocol)
