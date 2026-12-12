@@ -127,6 +127,11 @@ Android artefacts. Physical NanoVNA testing is still outstanding on every
 platform: the protocols are tested against recorded frames, and the Android
 USB-OTG path is built but has not been run with a VNA on a phone.
 
+The latest Windows, macOS, Linux and Android files are on the
+[Actions](https://github.com/w1ve/rf-filter-workbench/actions/workflows/build.yml)
+page, under the newest **Build all platforms** run. The Android file there is a
+test build, signed with a key made for that run.
+
 ## Licence
 
 MIT. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
