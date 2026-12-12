@@ -87,6 +87,7 @@ pub struct CoaxLibrary {
     pub cables: Vec<CoaxCable>,
 }
 
+#[allow(clippy::too_many_arguments)] // One row of a published cable table.
 fn cable(
     id: &str,
     manufacturer: &str,
