@@ -63,7 +63,7 @@ The workflow decodes the keystore, writes `key.properties`, builds with
 `npm run tauri android build -- --apk`, then verifies:
 
 ```bash
-"$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs \
+"$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs \
     app-release.apk
 ```
 

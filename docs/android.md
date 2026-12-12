@@ -44,15 +44,15 @@ tried without hardware.
 | Tool | Version |
 |---|---|
 | JDK | 17 or newer (`JAVA_HOME` must point at it) |
-| Android SDK platform | 34 |
-| Android build tools | 34.0.0 |
+| Android SDK platform | 37.0 |
+| Android build tools | 37.0.0 |
 | NDK | 26.1.10909125 |
 | Rust targets | `aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`, `x86_64-linux-android` |
 
 Install the SDK pieces with the command-line tools:
 
 ```bash
-sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" \
+sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" \
            "ndk;26.1.10909125"
 rustup target add aarch64-linux-android armv7-linux-androideabi \
                   i686-linux-android x86_64-linux-android
@@ -74,6 +74,13 @@ npm run tauri android build -- --apk --debug --target aarch64
 APKs land in `src-tauri/gen/android/app/build/outputs/apk/`. The generated
 `src-tauri/gen/android` tree is not committed; `tauri android init` recreates
 it.
+
+sdkmanager installs Android 37 as `platforms/android-37.0`, while the generated
+Gradle file asks for `compileSdk = 37`. Make the link that Gradle expects:
+
+```bash
+ln -sfn "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
+```
 
 Desktop releases do not load the serial plugin. The app's Cargo file gives the
 serial transport to every target except Android, and gives Android the USB host

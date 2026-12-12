@@ -70,12 +70,15 @@ export class ResponseChart {
 
   constructor(host: HTMLElement, height = 440) {
     this.host = host;
-    this.height = height;
+    // A phone screen cannot give a 440 px chart much room. Keep the same plot
+    // and scale it down; the ResizeObserver rebuilds it on a width change.
+    const phone = typeof window !== "undefined" && window.innerWidth <= 560;
+    this.height = phone ? Math.min(height, 300) : height;
     this.root = document.createElement("div");
     this.root.className = "chart-wrap";
     this.svgHost = document.createElement("div");
     this.svgHost.className = "chart";
-    this.svgHost.style.height = `${height}px`;
+    this.svgHost.style.height = `${this.height}px`;
     this.readout = document.createElement("div");
     this.readout.className = "readout";
     this.markerRow = document.createElement("div");
@@ -143,7 +146,7 @@ export class ResponseChart {
   }
 
   private build(): void {
-    const width = Math.max(this.svgHost.clientWidth, 320);
+    const width = Math.max(this.svgHost.clientWidth, 240);
     if (width < 40) return;
     this.svgHost.innerHTML = "";
     this.paths.clear();
