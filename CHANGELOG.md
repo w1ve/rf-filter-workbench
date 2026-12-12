@@ -3,6 +3,8 @@
 All notable changes to RF Filter Workbench. The format follows Keep a Changelog and the
 project uses semantic versioning.
 
+## [Unreleased]
+
 ## [0.2.0] - 2026-12-12
 
 Beta release. Adds the Android app with USB-OTG, the phone layout and

@@ -97,7 +97,7 @@ The Windows release job attaches a build provenance attestation
 of them with:
 
 ```bash
-gh attestation verify "RF Filter Workbench_0.2.0_x64-setup.exe" \
+gh attestation verify "RF.Filter.Workbench_0.2.0_x64-setup.exe" \
     --repo w1ve/rf-filter-workbench
 ```
 

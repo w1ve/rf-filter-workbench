@@ -36,7 +36,13 @@ jobs:
         run: |
           set -euo pipefail
           TITLE="RF Filter Workbench ${RELEASE_TAG} Beta"
-          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+          if STATE=$(gh release view "$RELEASE_TAG" --json isDraft --jq '.isDraft' 2>/dev/null); then
+            # Never turn a live release back into a draft. A rerun of a tag that
+            # is already out must fail here, not hide the release.
+            if [ "$STATE" != "true" ]; then
+              echo "::error::Release $RELEASE_TAG is already published. Bump the version and push a new tag."
+              exit 1
+            fi
             gh release edit "$RELEASE_TAG" --draft --prerelease \
               --title "$TITLE" --notes-file docs/release-notes.md
           else
