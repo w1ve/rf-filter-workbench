@@ -104,6 +104,11 @@ project is not committed.
 and on demand: Windows installers, a universal macOS app and DMG, Linux `.deb`
 and AppImage, and the Android APK. Each job uploads its artefacts.
 
+The Android artefact contains `rf-filter-workbench-test.apk`, signed with a key
+that is generated for that run, so it installs for a test. Android will not
+update an app signed with a different key: uninstall an older test build first.
+The release workflow signs with the repository keystore instead.
+
 `.github/workflows/ci.yml` runs, on every push and pull request:
 
 1. `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test` on Ubuntu,

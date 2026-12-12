@@ -75,6 +75,12 @@ APKs land in `src-tauri/gen/android/app/build/outputs/apk/`. The generated
 `src-tauri/gen/android` tree is not committed; `tauri android init` recreates
 it.
 
+The build workflow publishes `rf-filter-workbench-test.apk`, signed with a key
+generated for that run. It installs for a test, but a later build is signed with
+a different key, so uninstall the old app before you install the new one. Use
+the release workflow and the repository keystore for builds that update in
+place.
+
 sdkmanager installs Android 37 as `platforms/android-37.0`, while the generated
 Gradle file asks for `compileSdk = 37`. Make the link that Gradle expects:
 
