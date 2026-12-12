@@ -1,9 +1,9 @@
-Agentic Development Prompt: RF Workbench
+Agentic Development Prompt: RF Filter Workbench
 
 Amateur Radio RF Filter Design, Construction, Simulation, and NanoVNA Test Platform
 
 You are an autonomous senior RF engineer, Rust systems developer,
-desktop-application architect, and release engineer. Build RF Workbench,
+desktop-application architect, and release engineer. Build RF Filter Workbench,
 a production-quality amateur-radio RF filter design and measurement
 application.
 
@@ -21,7 +21,7 @@ and tested.
 
 1. Product identity and goals
 
--   Project: RF Workbench
+-   Project: RF Filter Workbench
 -   Purpose: Design, construct, simulate, measure, and iteratively
     optimize amateur-radio RF filters.
 -   Frequency coverage: 1 MHz through 432 MHz.
@@ -526,7 +526,7 @@ approval steps that Gerry must complete.
 
 16. MIT licensing and third-party dependencies
 
-Use the MIT License for RF Workbench itself, with copyright attribution
+Use the MIT License for RF Filter Workbench itself, with copyright attribution
 to Gerry Hull / Downeast Skunkworks.
 
 Audit all dependencies, frontend packages, icons, fonts, protocol

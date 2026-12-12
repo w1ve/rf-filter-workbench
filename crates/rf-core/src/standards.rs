@@ -189,6 +189,9 @@ pub fn candidates(
     }
 
     if allow_combinations {
+        // Two-part combinations are only offered for capacitors, so the rules
+        // here are the capacitor rules: a parallel pair adds, a series pair is
+        // the product over the sum.
         // Operands may sit outside the window; the combination must land in it.
         let operands = series.values_between(target * 0.25, target * 4.0);
         for (i, &a) in operands.iter().enumerate() {
@@ -196,7 +199,7 @@ pub fn candidates(
                 let s = a + b;
                 if s >= lo && s <= hi {
                     out.push(Combo {
-                        kind: ComboKind::Series,
+                        kind: ComboKind::Parallel,
                         values: vec![a, b],
                         effective: s,
                         error_pct: 100.0 * (s - target) / target,
@@ -205,7 +208,7 @@ pub fn candidates(
                 let p = a * b / (a + b);
                 if p >= lo && p <= hi {
                     out.push(Combo {
-                        kind: ComboKind::Parallel,
+                        kind: ComboKind::Series,
                         values: vec![a, b],
                         effective: p,
                         error_pct: 100.0 * (p - target) / target,
@@ -257,12 +260,41 @@ mod tests {
 
     #[test]
     fn candidates_include_a_parallel_pair() {
-        // 100 pF from 220 pF || 180 pF = 99 pF, or 47+47 series = 94 pF.
+        // 100 pF from 68 pF + 33 pF in parallel (101 pF), or from 220 pF in
+        // series with 180 pF (99 pF).
         let c = candidates(ESeries::E24, 100e-12, 0.10, true, 40);
         assert!(!c.is_empty());
         assert!(c.iter().any(|x| x.kind == ComboKind::Parallel));
         assert!(c.iter().any(|x| x.kind == ComboKind::Series));
         assert!(c[0].error_pct.abs() <= 1.0);
+    }
+
+    #[test]
+    fn capacitor_combination_labels_match_the_physics() {
+        // A parallel pair adds; a series pair is the product over the sum.
+        // The build list prints this label, so a swap would build the wrong part.
+        let c = candidates(ESeries::E24, 311e-12, 0.10, true, 60);
+        let mut pairs = 0;
+        for x in &c {
+            if x.values.len() != 2 {
+                continue;
+            }
+            pairs += 1;
+            let (a, b) = (x.values[0], x.values[1]);
+            let expected = match x.kind {
+                ComboKind::Parallel => a + b,
+                ComboKind::Series => a * b / (a + b),
+                ComboKind::Single => a,
+            };
+            assert!(
+                (expected - x.effective).abs() < 1e-12 * x.effective.max(1e-15),
+                "{:?} claims {} but the values give {}",
+                x,
+                x.effective,
+                expected
+            );
+        }
+        assert!(pairs >= 2, "expected two-part candidates for 311 pF");
     }
 
     #[test]

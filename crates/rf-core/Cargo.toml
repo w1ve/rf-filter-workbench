@@ -1,6 +1,6 @@
 [package]
 name = "rf-core"
-description = "RF filter synthesis, simulation and construction engine for RF Workbench"
+description = "RF filter synthesis, simulation and construction engine for RF Filter Workbench"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

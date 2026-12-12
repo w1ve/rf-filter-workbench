@@ -92,7 +92,7 @@ The generated manifest gets:
 </resources>
 ```
 
-With this, Android offers RF Workbench when a matching device is attached and
+With this, Android offers RF Filter Workbench when a matching device is attached and
 grants permission for that device. `required="false"` keeps the app installable
 on tablets and phones without host support, where only the mock makes sense.
 

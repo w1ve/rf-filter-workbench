@@ -1,4 +1,4 @@
-//! RF Workbench desktop shell.
+//! RF Filter Workbench desktop shell.
 //!
 //! The Rust side owns the RF engine, the instrument adapters and the files. The
 //! web UI only presents data and calls the typed commands in [`commands`].
@@ -23,7 +23,7 @@ pub fn run() {
                         st.inventory = storage::load_json(&dir.join("inventory.json"));
                         st.log(
                             "info",
-                            format!("RF Workbench {} started.", env!("CARGO_PKG_VERSION")),
+                            format!("RF Filter Workbench {} started.", env!("CARGO_PKG_VERSION")),
                         );
                     }
                 }
@@ -32,6 +32,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::app_info,
+            commands::quit_app,
             commands::app_log,
             commands::device_log,
             commands::synthesize,
@@ -58,18 +59,29 @@ pub fn run() {
             commands::write_export,
             commands::read_import,
             commands::list_cores,
+            commands::core_catalog_info,
+            commands::load_core_catalog,
             commands::save_core,
             commands::delete_core,
             commands::list_inventory,
             commands::save_inventory_item,
             commands::delete_inventory_item,
             commands::list_capacitors,
+            commands::capacitor_catalog_info,
+            commands::list_capacitor_catalog,
+            commands::add_catalog_capacitor,
+            commands::open_external,
             commands::design_inductor,
             commands::design_air_core,
             commands::list_bands,
+            commands::list_coax_cables,
+            commands::list_coax_plans,
+            commands::design_coax,
+            commands::coax_report,
+            commands::optimize_coax,
             commands::load_libraries,
             commands::touchstone_summary
         ])
         .run(tauri::generate_context!())
-        .expect("RF Workbench failed to start");
+        .expect("RF Filter Workbench failed to start");
 }

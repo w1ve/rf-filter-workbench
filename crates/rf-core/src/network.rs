@@ -137,6 +137,10 @@ pub struct Branch {
     /// standard-value rounding. Kept so the UI can show ideal versus built.
     pub ideal: Option<f64>,
     pub part: Option<Part>,
+    /// Coil choice for a series or parallel LC resonator. In that case `part`
+    /// holds the capacitor. A plain inductor keeps its coil in `part`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inductor_part: Option<Part>,
     pub note: Option<String>,
 }
 
@@ -153,6 +157,7 @@ impl Branch {
             r_series: None,
             ideal: Some(l_h),
             part: None,
+            inductor_part: None,
             note: None,
         }
     }
@@ -169,6 +174,7 @@ impl Branch {
             r_series: None,
             ideal: Some(c_f),
             part: None,
+            inductor_part: None,
             note: None,
         }
     }
@@ -199,6 +205,7 @@ impl Branch {
             r_series: None,
             ideal: Some(l_h),
             part: None,
+            inductor_part: None,
             note: None,
         }
     }
@@ -215,6 +222,7 @@ impl Branch {
             r_series: None,
             ideal: Some(l_h),
             part: None,
+            inductor_part: None,
             note: None,
         }
     }
@@ -282,6 +290,11 @@ impl Branch {
     /// the topology. The part's parasistic data is applied by the caller.
     pub fn set_part(&mut self, part: Part) {
         self.part = Some(part);
+    }
+
+    /// Set the coil choice of a resonator branch.
+    pub fn set_inductor_part(&mut self, part: Part) {
+        self.inductor_part = Some(part);
     }
 }
 

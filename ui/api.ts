@@ -60,11 +60,19 @@ async function demoInvoke<T>(cmd: string, args?: Record<string, unknown>): Promi
     case "list_ports":
       return (data["ports"] ?? []) as T;
     case "list_cores":
-      return (data["cores"] ?? { schema_version: 1, cores: [] }) as T;
+      return (data["cores"] ?? { schema_version: 1, catalog_version: 0, cores: [] }) as T;
     case "list_inventory":
       return (data["inventory"] ?? { schema_version: 1, items: [] }) as T;
     case "list_capacitors":
       return [] as T;
+    case "capacitor_catalog_info":
+    case "list_capacitor_catalog":
+      return null as T;
+    case "open_external": {
+      const url = String(args?.["url"] ?? "");
+      window.open(url, "_blank", "noopener");
+      return null as T;
+    }
     case "synthesize":
       return withDemoNote(data["synthesis"]) as T;
     case "realize_design":

@@ -1,6 +1,6 @@
 # Third-party notices
 
-RF Workbench is MIT licensed. It uses the following third-party components.
+RF Filter Workbench is MIT licensed. It uses the following third-party components.
 No GPL or AGPL source code is copied into this repository.
 
 ## Rust dependencies
@@ -31,13 +31,34 @@ keep the licence text that the crate ships.
 
 ## Reference data
 
-No manufacturer datasheet data is bundled. The application contains:
+The application contains a manufacturer core catalogue in
+`crates/rf-core/data/core_catalog.json`: 434 toroidal cores from Micrometals,
+Amidon, Magnetics and Ferroxcube. The values are facts (part numbers, AL,
+dimensions, saturation flux, permeability, frequency limits) transcribed from
+the manufacturer documents cited in each row's `source` URL. No datasheet text,
+image, table layout or other creative content is included. The names
+Micrometals, Amidon, Magnetics, Ferroxcube and their product names are
+trademarks of their owners; the catalogue is not an endorsement.
+
+The application contains a manufacturer capacitor catalogue in
+`crates/rf-core/data/capacitor_catalog.json`: 40 RF capacitors from KYOCERA
+AVX (ATC), Cornell Dubilier and High Energy Corp. The values (part numbers,
+capacitance, tolerance, working voltage, package, typical ESR and current) are
+facts transcribed from the documents cited in each row's `source` URL. Retail
+links point at the seller's own product page. No datasheet text, image or table
+layout is included. The names KYOCERA AVX, ATC, Cornell Dubilier, High Energy
+Corp., RF Parts and Digi-Key are trademarks of their owners; the catalogue is
+not an endorsement.
+
+The application also contains:
 
 * published filter prototype tables (Butterworth, Chebyshev, Bessel) computed
   from their defining equations in `crates/rf-core/src/synthesis/prototype.rs`;
 * the standard E6/E12/E24/E48/E96 value series;
 * amateur band edges as published in IARU Region 1/2/3 band plans, which are
-  facts rather than copyrightable tables.
+  facts rather than copyrightable tables; and
+* the coax cable table (impedance, typical velocity factor and typical loss),
+  labelled as typical values.
 
 ## Fonts and icons
 

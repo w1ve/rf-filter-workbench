@@ -3,10 +3,11 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "RF Workbench - amateur-radio RF filter design, simulation and NanoVNA measurement",
+  "description": "RF Filter Workbench - amateur-radio RF filter design, simulation and NanoVNA measurement",
   "scripts": {
     "dev": "vite --port 1420 --strictPort",
     "build": "tsc --noEmit && vite build",
+    "build:single": "node tools/build-single.mjs",
     "preview": "vite preview --port 1420 --strictPort",
     "tauri": "tauri"
   },

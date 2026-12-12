@@ -63,7 +63,7 @@ frequency) with a message, instead of truncating silently.
 
 ## Calibration honesty
 
-The instrument stores its own calibration. RF Workbench:
+The instrument stores its own calibration. RF Filter Workbench:
 
 * reads and displays the reported state;
 * never labels a measurement "calibrated" because a standard was collected;

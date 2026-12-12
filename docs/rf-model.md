@@ -86,14 +86,34 @@ For a Chebyshev design the requested cut-off is the ripple-band edge; the −3 d
 point sits above it (about 13 % for 0.1 dB ripple). Both numbers are reported
 and labelled.
 
-## Standard values
+## Standard and commercial values
 
-Elements snap to E6/E12/E24/E48/E96, optionally to a series or parallel pair.
-Each choice is scored against the ideal response, not only against the ideal
-value, and the engine re-simulates after snapping. The build sheet shows the
-ideal value, the chosen value and the error, and the report lists the deviation
-in cut-off, insertion loss, ripple and rejection. Inductors are **not** snapped
-by default: a hand-wound inductor is set by turns and spacing.
+Two selection paths share one optimiser.
+
+**Commercial capacitors (default).** Each capacitor position gets up to eight
+library values between half and twice the calculated value, nearest first,
+filtered by the voltage and type rules. Plain inductors get a grid of winding
+values from half to twice the calculated value, so the optimiser can move them.
+A resonator coil is tied to its capacitor and follows it, which keeps the
+resonance fixed. A coordinate descent scores each candidate against the ideal
+sweep, not only against the ideal value, and re-simulates. A commercial set is
+kept only when the passband stays within 0.5 dB, the -3 dB edges within 2 % and
+the stopband within 1 dB of the ideal design. Among the values that pass, the
+nearest value to the calculated one wins. If no set passes, the position keeps
+its calculated value and the notices say why.
+
+**E-series (when commercial matching is off, or no library exists).** Elements
+snap to E6/E12/E24/E48/E96, optionally to a series or parallel pair. The same
+coordinate descent scores the choices, and the engine re-simulates after
+snapping. Inductors are **not** snapped to E-series by default. A stocked coil
+inside the search window can be used; otherwise the coil is hand-wound to the
+computed value. A resonator coil must match exactly, so the resonance does not
+move.
+
+The build sheet shows the calculated value, the chosen value and the error, and
+the report lists the passband match, cut-off shift, insertion loss, ripple and
+rejection. Each capacitor substitution and coil adjustment is named in the
+notes.
 
 ## Tolerance and sensitivity
 
@@ -116,6 +136,61 @@ series resistance. Inductor flux needs a core area and a turn count:
 `B = V_rms / (4.44 f N Ae)`, and saturation margin follows from `B_sat`.
 Without a core the flux is reported as unavailable, never estimated from a
 guess.
+
+## Coaxial stub filters
+
+A coax stub filter is a cascade of transmission-line sections and shunt stubs.
+An open stub is a short at odd quarter-waves; a shorted stub is a short at
+half-waves. With `γ = α + jβ`, `β = 2πf/(c VF)` and
+`α = (loss₁₀ / 100) √(f/10 MHz) / 8.686` Np/m:
+
+```
+Z_open  = Z0 coth(γL)
+Z_short = Z0 tanh(γL)
+```
+
+The through line is an ABCD section; each stub adds a shunt admittance
+`Y = 1/Z`. The cascade is converted to S-parameters with the system impedance.
+The quarter-wave length is `75 VF / f(MHz)` metres. K2TR plan lengths are
+stored for VF 0.66 and scaled by `VF / 0.66`.
+
+A band-pass design is judged on the depth at each target notch, not on the
+minimum across a whole 5 % band: a single stub is a notch, not a diplexer. A
+band-stop design reports the worst attenuation inside its notch band and the
+−3 dB width. The width is wide for one stub because the reactive skirt loads
+the line well outside the notch.
+
+The VNA fit is a coordinate search on S21, bounded to ±10 % of each design
+length in 0.5 % steps. It reports the fitted as-built length and the build
+error; it does not adjust cable loss, connectors or the reference plane. See
+[coax-stub-filters.md](coax-stub-filters.md).
+
+## Core data
+
+The bundled catalogue is a table of manufacturer facts: AL, effective area and
+length where published, outside and inside diameter, height, saturation flux,
+permeability, frequency limits and the source URL. The winding plan uses the
+standard toroid relation
+
+\[
+L = A_L N^2
+\]
+
+so the ideal turn count is `sqrt(L / A_L)`. A toroid is wound with whole turns,
+so the plan uses the nearest whole number and reports the actual inductance
+`A_L N^2` and its error. Dimensions give the mean turn length and the wire fit.
+`A_e` and `B_sat` are carried for the power model; the winding plan itself does
+not compute flux.
+
+AL is measured at a stated frequency. It is 1 MHz for the Micrometals RF mixes,
+10 kHz for the Micrometals power mixes and the Ferroxcube rows. Ferrite
+permeability at 14 MHz is lower
+than the 10 kHz value, so the plan warns when the design frequency is more than
+100 times the AL test frequency: the turn count is a starting point, not a
+final value. Iron-powder AL is much flatter with frequency, but its core loss
+still rises. The model has no core-loss, DC-bias, temperature, gap or
+winding-capacitance term, and it does not apply the maker's AL tolerance. Check
+the loss and the built inductance on the maker's curves and with a measurement.
 
 ## Where the model stops
 

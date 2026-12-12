@@ -49,6 +49,8 @@ export interface Branch {
   r_series: number | null;
   ideal: number | null;
   part: Part | null;
+  /** Coil choice of a series or parallel LC resonator; `part` is then the capacitor. */
+  inductor_part?: Part | null;
   note: string | null;
 }
 
@@ -77,6 +79,153 @@ export interface SweepConfig {
   start_hz: number;
   stop_hz: number;
   points: number;
+}
+
+export type CoaxFamily = "BandStop" | "BandPass";
+export type StubTermination = "Open" | "Short";
+
+export interface CoaxCable {
+  id: string;
+  manufacturer: string;
+  model: string;
+  z0_ohm: number;
+  velocity_factor: number;
+  loss_db_per_100m_at_10mhz: number;
+  provenance: string;
+  notes: string;
+}
+
+export interface CoaxLibrary {
+  schema_version: number;
+  cables: CoaxCable[];
+}
+
+export interface CoaxStub {
+  designator: string;
+  termination: StubTermination;
+  length_m: number;
+  z0_ohm: number;
+  velocity_factor: number;
+  loss_db_per_100m_at_10mhz: number;
+  note: string;
+}
+
+export interface CoaxFilter {
+  family: CoaxFamily;
+  cable_id: string;
+  cable_label: string;
+  through_z0_ohm: number;
+  through_length_m: number;
+  stub_spacing_m: number;
+  stubs: CoaxStub[];
+  system_z0_ohm: number;
+  design_freq_hz: number;
+  passband_low_hz: number;
+  passband_high_hz: number;
+  stopband_low_hz: number;
+  stopband_high_hz: number;
+  passband_loss_db: number;
+  stopband_attenuation_db: number;
+  target_notches_hz: number[];
+  source: string;
+  plan_id: string;
+  plan_notes: string;
+  sweep: SweepConfig;
+}
+
+export interface CoaxPlan {
+  id: string;
+  band_id: string;
+  name: string;
+  family: CoaxFamily;
+  lengths_ft_vf066: number[];
+  terminations: StubTermination[];
+  notches_mhz: number[];
+  notes: string;
+}
+
+export interface CoaxRequest {
+  family: CoaxFamily;
+  cable_id: string;
+  band_id: string;
+  passband_low_hz: number;
+  passband_high_hz: number;
+  stopband_low_hz: number;
+  stopband_high_hz: number;
+  passband_loss_db: number;
+  stopband_attenuation_db: number;
+  stub_count: number;
+  stub_termination: StubTermination;
+  stub_spacing_m: number;
+  through_length_m: number;
+  system_z0_ohm: number;
+  sweep: SweepConfig;
+}
+
+export interface CoaxNotch {
+  frequency_hz: number;
+  attenuation_db: number;
+  target_hz: number;
+  attenuation_at_target_db: number;
+  target: boolean;
+}
+
+export interface CoaxMetrics {
+  passband_insertion_loss_db: number;
+  passband_ripple_db: number;
+  passband_vswr_max: number;
+  stopband_min_attenuation_db: number;
+  notch_bandwidth_hz: number | null;
+  notches: CoaxNotch[];
+  passband_low_hz: number;
+  passband_high_hz: number;
+  stopband_low_hz: number;
+  stopband_high_hz: number;
+}
+
+export interface CoaxStubReport {
+  designator: string;
+  termination: StubTermination;
+  length_m: number;
+  length_ft: number;
+  electrical_deg: number;
+  quarter_wave_open: boolean;
+  note: string;
+}
+
+export interface CoaxDesign {
+  filter: CoaxFilter;
+  sweep: Sweep;
+  metrics: CoaxMetrics;
+  stubs: CoaxStubReport[];
+  warnings: string[];
+  notes: string[];
+  meets_spec: boolean;
+}
+
+export interface CoaxOptimizeOptions {
+  max_change_pct: number;
+  step_pct: number;
+  passes: number;
+}
+
+export interface CoaxLengthSuggestion {
+  designator: string;
+  current_length_m: number;
+  suggested_length_m: number;
+  change_pct: number;
+  rationale: string;
+}
+
+export interface CoaxTuningReport {
+  suggestions: CoaxLengthSuggestion[];
+  confidence: string;
+  residual: number;
+  before: CoaxMetrics;
+  after: CoaxMetrics | null;
+  after_warnings: string[];
+  notes: string[];
+  warnings: string[];
 }
 
 export interface FilterMetrics {
@@ -110,6 +259,21 @@ export interface Synthesis {
   sweep: SweepConfig;
 }
 
+export interface PartChoice {
+  part_id: string;
+  kind: "Capacitor" | "Inductor" | "Resistor";
+  label: string;
+  value: number;
+  unit: string;
+  tolerance_pct: number;
+  voltage_v: number | null;
+  current_a: number | null;
+  provenance: string;
+  source: string | null;
+  notes: string | null;
+  details: Record<string, string>;
+}
+
 export interface ChosenPart {
   designator: string;
   ideal_value: number;
@@ -119,6 +283,14 @@ export interface ChosenPart {
   description: string;
   combo: string;
   values: number[];
+  part_id: string | null;
+  /** Every library part that fits this position. Absent in old projects. */
+  alternatives?: PartChoice[];
+  /** True when no commercial part fits and the calculated value is shown. */
+  calculated_only?: boolean;
+  /** Coil choice of a resonator branch. */
+  inductor_part_id?: string | null;
+  inductor_alternatives?: PartChoice[];
 }
 
 export interface RealizeOptions {
@@ -130,6 +302,7 @@ export interface RealizeOptions {
   optimize: boolean;
   max_passes: number;
   round_inductors: boolean;
+  prefer_stock_parts: boolean;
 }
 
 export interface RealizedDesign {
@@ -137,11 +310,19 @@ export interface RealizedDesign {
   metrics: FilterMetrics;
   ideal_metrics: FilterMetrics;
   meets_spec: boolean;
+  /** dB by which the built design misses the request; 0 when it meets it. */
+  spec_miss_db?: number;
   chosen: ChosenPart[];
   deviations: string[];
   warnings: string[];
   sweep: SweepConfig;
   cost: number;
+  /** Worst S21 difference from the ideal response in the passband, dB. */
+  passband_max_delta_db?: number;
+  /** Capacitor positions that use a library part. */
+  commercial_capacitors?: number;
+  /** Number of capacitor positions. */
+  capacitor_count?: number;
 }
 
 export interface ToleranceResult {
@@ -322,6 +503,8 @@ export interface BandPreset {
 export interface Core {
   id: string;
   name: string;
+  maker: string;
+  series: string;
   kind: "Air" | "PowderedIronToroid" | "FerriteToroid" | "Unknown";
   material: string;
   al_nh_per_turn2: number | null;
@@ -334,14 +517,58 @@ export interface Core {
   b_sat_mt: number | null;
   min_freq_hz: number | null;
   max_freq_hz: number | null;
+  al_test_freq_hz: number | null;
   provenance: string;
   source: string | null;
   notes: string | null;
+  /** Catalogue version this row came from; cleared when the user saves it. */
+  catalog_version?: number | null;
 }
 
 export interface CoreLibrary {
   schema_version: number;
+  catalog_version: number;
   cores: Core[];
+}
+
+export interface CatalogCapacitor {
+  id: string;
+  maker: string;
+  series: string;
+  value_pf: number;
+  tolerance_pct: number;
+  voltage_v: number;
+  technology: string;
+  package: string;
+  esr_ohm: number | null;
+  esr_ref_hz: number | null;
+  irms_a: number | null;
+  irms_ref_hz: number | null;
+  vendor: string | null;
+  vendor_url: string | null;
+  source: string;
+  notes: string;
+}
+
+export interface CapCatalog {
+  version: number;
+  retrieved: string;
+  sources: Array<{ maker: string; document: string; url: string }>;
+  parts: CatalogCapacitor[];
+}
+
+export interface CoreCatalogInfo {
+  version: number;
+  retrieved: string;
+  total: number;
+  makers: Array<{ maker: string; count: number }>;
+}
+
+export interface CoreCatalogLoad {
+  library: CoreLibrary;
+  added: number;
+  updated: number;
+  skipped: number;
 }
 
 export interface InventoryItem {
@@ -394,6 +621,7 @@ export interface Project {
   requirements: Requirements | null;
   synthesis: Synthesis | null;
   realized: RealizedDesign | null;
+  coax: CoaxDesign | null;
   power_conditions: PowerConditions | null;
   power_report: PowerReport | null;
   measurements: MeasurementRecord[];

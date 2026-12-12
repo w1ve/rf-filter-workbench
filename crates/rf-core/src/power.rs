@@ -229,6 +229,35 @@ pub fn analyze(
                 }
             }
         }
+        // A resonator carries a separate coil part. Check its ratings too;
+        // the margin fields above belong to the capacitor.
+        if let Some(coil) = &net.branches[idx].inductor_part {
+            if let Some(vr) = coil.voltage_v {
+                let allowed = vr / (1.0 + cond.design_margin_pct / 100.0);
+                if s.v_peak > allowed {
+                    warnings.push(format!(
+                        "{}: the coil {} is rated {:.0} V but sees {:.1} V peak with the \
+                         design margin. Use a higher-voltage part or wind it for the voltage.",
+                        s.designator,
+                        coil.part_id.as_deref().unwrap_or("coil"),
+                        vr,
+                        s.v_peak
+                    ));
+                }
+            }
+            if let Some(ir) = coil.current_a {
+                let allowed = ir / (1.0 + cond.design_margin_pct / 100.0);
+                if s.i_rms > allowed {
+                    warnings.push(format!(
+                        "{}: the coil {} is rated {:.2} A but carries {:.2} A RMS.",
+                        s.designator,
+                        coil.part_id.as_deref().unwrap_or("coil"),
+                        ir,
+                        s.i_rms
+                    ));
+                }
+            }
+        }
         if let Some(ctx) = cores.iter().find(|c| c.designator == s.designator) {
             if let Some(b_mt) = crate::inductor::flux_density_mt(
                 net.branches[idx]
@@ -285,6 +314,17 @@ pub fn analyze(
              test at power with a rated dummy load, attenuator or directional coupler."
                 .to_string(),
         );
+    }
+    // A lossless notch has no finite voltage bound, so a wildly large estimate
+    // must never be offered as part guidance.
+    if total > cond.forward_power_w.max(0.0) * 1.01 {
+        warnings.push(format!(
+            "The estimate gives {} of dissipation at {:.0} W input, which is more than the \
+             input. A lossless notch has no finite voltage bound, so these figures cannot be used \
+             to choose parts.",
+            crate::units::format_si(total, "W", 3),
+            cond.forward_power_w
+        ));
     }
     if !warnings.iter().any(|w| w.contains("Not a rating")) {
         notes.push(

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  USB devices Android may offer to RF Workbench when they are attached.
+  USB devices Android may offer to RF Filter Workbench when they are attached.
 
   1155 / 22336 = 0x0483 / 0x5740  STM32 virtual COM port: NanoVNA-H, -H4, -F.
                                    Also used by tinySA and other instruments, so

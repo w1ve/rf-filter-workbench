@@ -2,24 +2,21 @@
 
 import { call } from "./api";
 import { ResponseChart } from "./chart";
+import { analyseStress, simulateDesign } from "./design-action";
 import type { Trace } from "./chart";
-import { cap, cutoffHz, cxPhase, dateOf, db, esc, familyLabel, hz, ind, mag, mhz, num, onGrid, pct, responseLabel } from "./format";
+import { cap, cxPhase, dateOf, db, esc, familyLabel, ind, mag, mhz, num, onGrid, pct, responseLabel } from "./format";
 import { pickOpenFile, pickSaveFile } from "./files";
 import { writeS2p } from "./touchstone";
-import { errorText, refresh, setToast, store, touchProject, addRevision } from "./store";
+import { errorText, refresh, setToast, store, addRevision } from "./store";
 import type {
   AnalysisBundle,
   CalibrationStatus,
   Comparison,
   ConnectionInfo,
-  FilterMetrics,
   MeasurementRecord,
   PortChoice,
-  PowerReport,
   Requirements,
   Sweep,
-  SweepConfig,
-  Synthesis,
   TuningReport,
 } from "./types";
 import {
@@ -32,7 +29,6 @@ import {
   opts,
   qs,
   qsa,
-  requirementSummary,
   statsRow,
   table,
   toHz,
@@ -316,19 +312,7 @@ export function renderSimulation(root: HTMLElement): void {
     store.busy = "power";
     refresh();
     try {
-      const fLow = req.passband_low_hz > 0 ? req.passband_low_hz : cutoffHz(req) * 0.8;
-      const fHigh = req.passband_high_hz > 0 ? req.passband_high_hz : cutoffHz(req) * 1.2;
-      const report = await call<PowerReport>("power_analysis", {
-        network,
-        conditions,
-        f_low_hz: fLow,
-        f_high_hz: fHigh,
-        cores: [],
-      });
-      store.power = report;
-      store.project.power_conditions = conditions;
-      store.project.power_report = report;
-      touchProject();
+      await analyseStress(network, conditions, req);
       setToast("Stress analysis complete.", "good");
     } catch (error) {
       setToast(errorText(error), "bad");
@@ -378,10 +362,7 @@ async function resimulate(): Promise<void> {
   store.busy = "simulate";
   refresh();
   try {
-    const sweep = await call<Sweep>("simulate_response", { network, req: synth.requirements });
-    store.simulation = sweep;
-    store.idealSweep = await call<Sweep>("simulate", { network: synth.network, sweep: synth.sweep });
-    store.analysis = null;
+    await simulateDesign(synth, network);
     setToast("Response re-simulated.", "good");
   } catch (error) {
     setToast(errorText(error), "bad");
@@ -501,7 +482,7 @@ export function renderNanovna(root: HTMLElement): void {
                  <div class="section-sep"></div>
                  ${banner(
                    "warn",
-                   "The calibration plane is only as good as the standards you used. RF Workbench reports the instrument's own calibration state and never labels data 'calibrated' on its own.",
+                   "The calibration plane is only as good as the standards you used. RF Filter Workbench reports the instrument's own calibration state and never labels data 'calibrated' on its own.",
                  )}`
               : `<div class="empty">Calibration controls appear after the instrument connects.</div>`
           }
@@ -1008,7 +989,7 @@ function reportCard(title: string, body: string): string {
 function buildCsv(): string {
   const realized = store.realized;
   if (!realized) return "reference,placement,element,value\n";
-  const lines = ["reference,placement,element,value,chosen,error_pct"];
+  const lines = ["reference,placement,element,value,chosen,error_pct,status"];
   for (const b of realized.network.branches) {
     const c = realized.chosen.find((x) => x.designator === b.designator);
     const value =
@@ -1017,6 +998,15 @@ function buildCsv(): string {
         : b.c_series !== null
           ? `${(b.c_series * 1e12).toPrecision(6)} pF`
           : "";
+    const status = c?.calculated_only
+      ? "calculated; no usable commercial part"
+      : b.part?.part_id
+        ? b.kind === "Inductor"
+          ? "stocked coil"
+          : "commercial part"
+        : b.kind === "Inductor"
+          ? "manual wound"
+          : "ideal";
     lines.push(
       [
         b.designator,
@@ -1025,6 +1015,7 @@ function buildCsv(): string {
         value,
         c ? `${c.chosen_value.toPrecision(6)} ${c.unit}` : "",
         c ? c.error_pct.toFixed(2) : "",
+        status,
       ].join(","),
     );
   }
@@ -1039,7 +1030,7 @@ function buildMarkdown(): string {
   const lines: string[] = [];
   lines.push(`# ${p.name}`);
   lines.push("");
-  lines.push(`Generated ${new Date().toISOString()} by RF Workbench ${store.appInfo?.version ?? ""}`.trim());
+  lines.push(`Generated ${new Date().toISOString()} by RF Filter Workbench ${store.appInfo?.version ?? ""}`.trim());
   lines.push("");
   if (p.notes.trim()) {
     lines.push("## Notes");
@@ -1101,17 +1092,56 @@ function buildMarkdown(): string {
   if (realized) {
     lines.push("## Build list");
     lines.push("");
-    lines.push("| Ref | Ideal | Chosen | Error | Part |");
-    lines.push("|---|---|---|---|---|");
+    lines.push("| Ref | Ideal | Chosen | Error | Part | Status |");
+    lines.push("|---|---|---|---|---|---|");
     for (const b of realized.network.branches) {
       const c = realized.chosen.find((x) => x.designator === b.designator);
+      const part = b.part
+        ? `${b.part.label || b.part.combo}${b.inductor_part ? `; coil ${b.inductor_part.label}` : ""}`
+        : b.kind === "Inductor"
+          ? "wind it"
+          : "ideal";
+      const status = c?.calculated_only
+        ? "calculated; no usable commercial part"
+        : b.part?.part_id
+          ? b.kind === "Inductor"
+            ? "stocked coil"
+            : "commercial part"
+          : b.kind === "Inductor"
+            ? "manual wound"
+            : "ideal";
+      const fmt = (value: number) => (c?.unit === "F" ? cap(value) : ind(value));
       lines.push(
-        `| ${b.designator} | ${c ? `${c.ideal_value.toPrecision(5)} ${c.unit}` : "--"} | ${
-          c ? `${c.chosen_value.toPrecision(5)} ${c.unit}` : "--"
-        } | ${c ? `${c.error_pct.toFixed(2)} %` : "--"} | ${b.part?.label ?? "ideal"} |`,
+        `| ${b.designator} | ${c ? fmt(c.ideal_value) : "--"} | ${
+          c ? fmt(c.chosen_value) : "--"
+        } | ${c ? `${c.error_pct.toFixed(2)} %` : "--"} | ${part} | ${status} |`,
       );
     }
     lines.push("");
+    if (realized.capacitor_count) {
+      lines.push(
+        `Commercial capacitors: ${realized.commercial_capacitors ?? 0} of ${realized.capacitor_count}.`,
+      );
+    }
+    if (realized.passband_max_delta_db != null) {
+      lines.push(`Worst passband error: ${db(realized.passband_max_delta_db)}.`);
+    }
+    if (!realized.meets_spec && realized.spec_miss_db != null) {
+      lines.push(`The realised response is ${num(realized.spec_miss_db, 2)} dB short of the request.`);
+    }
+    lines.push("");
+    if (realized.deviations.length) {
+      lines.push("### Build notes");
+      lines.push("");
+      for (const d of realized.deviations) lines.push(`- ${d}`);
+      lines.push("");
+    }
+    if (realized.warnings.length) {
+      lines.push("### Build warnings");
+      lines.push("");
+      for (const w of realized.warnings) lines.push(`- ${w}`);
+      lines.push("");
+    }
   }
   if (store.analysis) {
     const t = store.analysis.tolerance;
@@ -1168,11 +1198,11 @@ function buildMarkdown(): string {
   lines.push("## Provenance");
   lines.push("");
   lines.push(
-    "- Element values: computed by the RF Workbench synthesis and simulation engine from the requirements above.",
+    "- Element values: computed by the RF Filter Workbench synthesis and simulation engine from the requirements above.",
   );
-  lines.push("- Component values: snapped to standard series by the engine; part descriptions are generated, not manufacturer part numbers.");
+  lines.push("- Component values: the engine selects commercial capacitor values and calculated fallback values, then re-tunes the hand-wound coils. Part names and datasheets come from the capacitor library; ideal values are shown for comparison.");
   lines.push("- Measurements: from the named instrument or imported file, with the calibration state the instrument reported.");
-  lines.push("- No manufacturer datasheet values are bundled with the application.");
+  lines.push("- Core data comes from the bundled manufacturer catalogue, a table of facts copied from the linked datasheets; no datasheet text is included. See docs/cores.md.");
   return lines.join("\n");
 }
 
@@ -1230,7 +1260,7 @@ export function renderDiagnostics(root: HTMLElement): void {
         </div>
         <div class="card">
           <div class="card-head"><div class="card-title">Licence</div></div>
-          <p class="tiny muted">RF Workbench is released under the MIT licence. Copyright (c) 2026 Gerry Hull, W1VE, Downeast Skunkworks. Third-party components keep their own licences; see THIRD_PARTY_NOTICES.md in the repository.</p>
+          <p class="tiny muted">RF Filter Workbench is released under the MIT licence. Copyright (c) 2026 Gerry Hull, W1VE, Downeast Skunkworks. Third-party components keep their own licences; see THIRD_PARTY_NOTICES.md in the repository.</p>
         </div>
         <div class="card">
           <div class="card-head"><div class="card-title">Application log</div></div>

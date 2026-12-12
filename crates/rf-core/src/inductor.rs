@@ -21,12 +21,19 @@ pub enum CoreKind {
     Unknown,
 }
 
-/// A core the user has entered. No manufacturer data is bundled with the
-/// application: an empty `al_nh_per_turn2` means "unknown, enter it".
+/// A core. Catalogue entries come from the bundled manufacturer list; a core
+/// the user enters keeps its own provenance. An empty `al_nh_per_turn2` means
+/// "unknown, enter it".
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Core {
     pub id: String,
     pub name: String,
+    /// Manufacturer or supplier name, for example "Micrometals".
+    #[serde(default)]
+    pub maker: String,
+    /// Product family, for example "T-series" or "Kool Mu".
+    #[serde(default)]
+    pub series: String,
     pub kind: CoreKind,
     pub material: String,
     /// AL in nH per turn squared. For a toroid, L(nH) = AL * N^2.
@@ -36,14 +43,26 @@ pub struct Core {
     pub od_mm: Option<f64>,
     pub id_mm: Option<f64>,
     pub height_mm: Option<f64>,
+    /// Maker permeability. The Ferroxcube 2016 toroid table gives effective
+    /// permeability (µe) here, not the material's initial permeability.
     pub mu_i: Option<f64>,
-    /// Saturation flux density in millitesla.
+    /// Saturation flux density in millitesla, usually a typical material
+    /// figure rather than a guaranteed minimum.
     pub b_sat_mt: Option<f64>,
     pub min_freq_hz: Option<f64>,
     pub max_freq_hz: Option<f64>,
+    /// Frequency at which the published AL was measured. AL changes with
+    /// frequency, especially in ferrites; the winding plan warns when the
+    /// design is far above this point.
+    pub al_test_freq_hz: Option<f64>,
     pub provenance: Provenance,
     pub source: Option<String>,
     pub notes: Option<String>,
+    /// `Some(v)` when this row is an unedited copy of catalogue version `v`.
+    /// Saving the core clears it, so a later catalogue merge never overwrites
+    /// a value the user set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub catalog_version: Option<u32>,
 }
 
 impl Core {
@@ -52,6 +71,8 @@ impl Core {
         Self {
             id: id.into(),
             name: String::new(),
+            maker: String::new(),
+            series: String::new(),
             kind: CoreKind::PowderedIronToroid,
             material: String::new(),
             al_nh_per_turn2: None,
@@ -64,9 +85,11 @@ impl Core {
             b_sat_mt: None,
             min_freq_hz: None,
             max_freq_hz: None,
+            al_test_freq_hz: None,
             provenance: Provenance::UserEntered,
             source: None,
             notes: None,
+            catalog_version: None,
         }
     }
 
@@ -79,6 +102,17 @@ impl Core {
                  (L = AL * N^2) before the design can be trusted."
                     .to_string(),
             );
+        }
+        if let (Some(al_f), CoreKind::FerriteToroid) = (self.al_test_freq_hz, self.kind) {
+            if al_f > 0.0 && f_hz > al_f * 100.0 {
+                w.push(format!(
+                    "AL is measured at {:.3} MHz, but this design uses {:.3} MHz. The \
+                     permeability at the design frequency is lower, so use the turn count as a \
+                     starting point and check the material curve.",
+                    al_f / 1e6,
+                    f_hz / 1e6
+                ));
+            }
         }
         if let Some(lo) = self.min_freq_hz {
             if f_hz < lo {
@@ -336,8 +370,14 @@ pub fn design_toroid(
     let mut notes = Vec::new();
 
     let l_nh = target_h * 1e9;
-    let turns = (l_nh / al).sqrt();
+    let turns_exact = (l_nh / al).sqrt();
+    // A toroid is wound with whole turns. Use the turns that can be wound for
+    // the actual inductance, wire length, fit and Q, so the plan describes the
+    // built coil rather than a fractional turn count.
+    let turns_whole = turns_exact.round().max(0.0) as u32;
+    let turns = turns_whole as f64;
     let actual = al * turns.powi(2) * 1e-9;
+    let turn_word = if turns_whole == 1 { "turn" } else { "turns" };
 
     let wire_d = wire_diameter_mm.unwrap_or(0.5);
     // Wire length per turn: two passes through the hole plus the outside length.
@@ -392,11 +432,15 @@ pub fn design_toroid(
             .to_string(),
     );
 
-    if turns.fract().abs() > 0.05 {
+    if (turns_exact - turns).abs() > 0.05 {
         notes.push(format!(
-            "AL gives {:.2} turns. A whole number of turns changes the inductance; trim by \
-             spacing the turns or adjusting the winding.",
-            turns
+            "AL gives {:.2} turns. With {} whole {} the inductance is {:.3} uH ({:+.1} %). \
+             Trim by spacing the turns or use a different core.",
+            turns_exact,
+            turns_whole,
+            turn_word,
+            actual * 1e6,
+            100.0 * (actual - target_h) / target_h
         ));
     }
     if let Some(ae) = core.ae_mm2 {
@@ -406,9 +450,10 @@ pub fn design_toroid(
     }
 
     let guidance = format!(
-        "Wind {:.0} turns of {:.2} mm wire on {} ({}), {:?}. Target {:.3} uH, predicted {:.3} uH \
+        "Wind {} {} of {:.2} mm wire on {} ({}), {:?}. Target {:.3} uH, predicted {:.3} uH \
          from AL = {} nH/N^2.",
-        turns.round(),
+        turns_whole,
+        turn_word,
         wire_d,
         core.name,
         core.material,
@@ -421,8 +466,8 @@ pub fn design_toroid(
     Ok(WindingPlan {
         target_h,
         core_name: Some(core.name.clone()),
-        turns,
-        turns_whole: turns.round().max(0.0) as u32,
+        turns: turns_exact,
+        turns_whole,
         actual_h: actual,
         error_pct: 100.0 * (actual - target_h) / target_h,
         wire_length_m: wire_len,
@@ -505,6 +550,35 @@ mod tests {
         assert!((plan.actual_h - 10e-6).abs() < 1e-12);
         assert!(plan.error_pct.abs() < 1e-9);
         assert!(plan.wire_length_m > 0.0);
+    }
+
+    #[test]
+    fn toroid_plan_uses_whole_turns() {
+        let mut c = Core::template("T50-2");
+        c.name = "T50-2".into();
+        c.al_nh_per_turn2 = Some(4.9);
+        c.ae_mm2 = Some(11.2);
+        c.od_mm = Some(12.7);
+        c.id_mm = Some(7.7);
+        c.height_mm = Some(4.83);
+        let plan = design_toroid(&c, 1000e-9, 14e6, Some(0.5)).unwrap();
+        assert_eq!(plan.turns_whole, 14);
+        assert!(
+            (plan.actual_h * 1e9 - 960.4).abs() < 0.1,
+            "actual {} nH",
+            plan.actual_h * 1e9
+        );
+        assert!(
+            (plan.error_pct + 3.96).abs() < 0.05,
+            "error {} %",
+            plan.error_pct
+        );
+        assert!(plan.guidance.contains("Wind 14 turns"), "{}", plan.guidance);
+        assert!(
+            plan.notes.iter().any(|n| n.contains("14.29")),
+            "{:?}",
+            plan.notes
+        );
     }
 
     #[test]

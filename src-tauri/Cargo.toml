@@ -1,6 +1,6 @@
 [package]
 name = "rfworkbench"
-description = "RF Workbench - amateur-radio RF filter design, simulation and NanoVNA measurement"
+description = "RF Filter Workbench - amateur-radio RF filter design, simulation and NanoVNA measurement"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

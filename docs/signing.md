@@ -2,7 +2,7 @@
 
 Free signing is only claimed where it genuinely exists. This page separates
 what a project can get for no money from what needs a paid account, and states
-what RF Workbench does in each case.
+what RF Filter Workbench does in each case.
 
 ## Windows
 
@@ -68,7 +68,7 @@ The workflow decodes the keystore, writes `key.properties`, builds with
 ```
 
 Sideloading: enable "Install unknown apps" for the browser or file manager,
-install the APK, then check **Settings → Apps → RF Workbench → Permissions**.
+install the APK, then check **Settings → Apps → RF Filter Workbench → Permissions**.
 Android 11+ also shows a USB attachment prompt the first time a VNA is plugged
 in.
 

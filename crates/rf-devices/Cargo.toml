@@ -1,6 +1,6 @@
 [package]
 name = "rf-devices"
-description = "NanoVNA transport, protocol adapters and mock instrument for RF Workbench"
+description = "NanoVNA transport, protocol adapters and mock instrument for RF Filter Workbench"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

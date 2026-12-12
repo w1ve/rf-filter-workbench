@@ -1,5 +1,7 @@
 // Display formatting. The engine works in SI units; only this file converts.
 
+import type { Branch } from "./types";
+
 const PREFIXES: Array<[number, string]> = [
   [1e9, "G"],
   [1e6, "M"],
@@ -22,6 +24,23 @@ export function si(value: number | null | undefined, unit: string, digits = 3): 
     }
   }
   return `${(value / 1e-12).toFixed(digits)} p${unit}`.trim();
+}
+
+/// Value of a ladder element, with both reactances of a resonator when it has
+/// them. The build list and the wizard both print this.
+export function elementValue(branch: Branch): string {
+  switch (branch.kind) {
+    case "Inductor":
+      return ind(branch.l_series ?? branch.ideal);
+    case "Capacitor":
+      return cap(branch.c_series ?? branch.ideal);
+    case "SeriesLc":
+      return `L ${ind(branch.l_series)} + C ${cap(branch.c_series)}`;
+    case "ParallelLc":
+      return `L ${ind(branch.l_parallel)} || C ${cap(branch.c_parallel)}`;
+    default:
+      return "--";
+  }
 }
 
 export function hz(value: number | null | undefined, digits = 4): string {
@@ -58,6 +77,24 @@ export function ind(value: number | null | undefined): string {
 
 export function cap(value: number | null | undefined): string {
   return si(value, "F", 3);
+}
+
+/** Host name of a source URL, for a short link label. */
+export function sourceHost(url: string | null | undefined): string {
+  if (!url) return "";
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
+
+/** A link that opens in the user's browser, or plain text when it is not a URL. */
+export function extLink(url: string | null | undefined, label?: string): string {
+  if (!url || !/^https?:\/\//i.test(url)) return esc(label ?? url ?? "--");
+  return `<a class="ext" href="${esc(url)}" data-ext="${esc(url)}" title="${esc(url)}">${esc(
+    label ?? sourceHost(url),
+  )}</a>`;
 }
 
 export function esc(text: unknown): string {

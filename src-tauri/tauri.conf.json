@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "RF Workbench",
+  "productName": "RF Filter Workbench",
   "version": "0.1.0",
   "identifier": "org.downeastskunkworks.rfworkbench",
   "build": {
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "RF Workbench",
+        "title": "RF Filter Workbench",
         "width": 1440,
         "height": 920,
         "minWidth": 1080,
@@ -37,8 +37,8 @@
     ],
     "category": "Utility",
     "shortDescription": "RF filter design and NanoVNA measurement",
-    "longDescription": "RF Workbench designs, simulates, documents and measures amateur-radio RF filters from 1 MHz to 432 MHz, with NanoVNA measurement and tuning.",
-    "copyright": "(c) 2026 Gerry Hull, W1VE / Downeast Skunkworks. MIT licence.",
+    "longDescription": "RF Filter Workbench designs, simulates, documents and measures amateur-radio RF filters from 1 MHz to 432 MHz, with NanoVNA measurement and tuning.",
+    "copyright": "Copyright © 2026 Gerry Hull, W1VE / Downeast Skunkworks. MIT licence.",
     "license": "MIT",
     "publisher": "Downeast Skunkworks",
     "windows": {

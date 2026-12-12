@@ -5,7 +5,7 @@
 // Each component is clickable (`data-designator`).
 
 import type { Branch, Network } from "./types";
-import { cap, esc, ind } from "./format";
+import { cap, esc, extLink, ind } from "./format";
 
 const SLOT = 148;
 const MARGIN = 84;
@@ -216,10 +216,30 @@ export function branchDetails(branch: Branch): Array<[string, string]> {
   if (branch.r_series !== null) rows.push(["Series resistance", `${branch.r_series.toFixed(4)} \u03a9`]);
   if (branch.part) {
     rows.push(["Part", branch.part.label || "--"]);
+    if (branch.part.part_id) {
+      rows.push(["Order code", `<span class="mono">${esc(branch.part.part_id)}</span>`]);
+    }
     rows.push(["Combination", branch.part.combo]);
     rows.push(["Tolerance", `${branch.part.tolerance_pct} %`]);
     if (branch.part.voltage_v !== null) rows.push(["Voltage rating", `${branch.part.voltage_v} V`]);
     rows.push(["Data source", branch.part.provenance]);
+    const url = branch.part.details["source"];
+    if (url) rows.push(["Datasheet", extLink(url, "open the part page")]);
+    const note = branch.part.details["notes"];
+    if (note) rows.push(["Data note", esc(note)]);
+  }
+  if (branch.inductor_part) {
+    const coil = branch.inductor_part;
+    rows.push(["Coil part", coil.label || "--"]);
+    if (coil.part_id) {
+      rows.push(["Coil order code", `<span class="mono">${esc(coil.part_id)}</span>`]);
+    }
+    rows.push(["Coil tolerance", `${coil.tolerance_pct} %`]);
+    if (coil.voltage_v !== null) rows.push(["Coil voltage rating", `${coil.voltage_v} V`]);
+    const coilUrl = coil.details["source"];
+    if (coilUrl) rows.push(["Coil datasheet", extLink(coilUrl, "open the coil page")]);
+    const coilNote = coil.details["notes"];
+    if (coilNote) rows.push(["Coil data note", esc(coilNote)]);
   }
   return rows;
 }

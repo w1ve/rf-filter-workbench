@@ -2,7 +2,8 @@
 
 import "./styles.css";
 import { call, isTauri } from "./api";
-import { esc } from "./format";
+import { esc, extLink } from "./format";
+import appIconUrl from "../appicon.svg?url";
 import {
   setRenderer,
   setToast,
@@ -10,8 +11,21 @@ import {
   refresh,
   type ViewId,
 } from "./store";
-import type { AppInfo, BandPreset, CoreLibrary, Inventory, PortChoice } from "./types";
+import type {
+  AppInfo,
+  BandPreset,
+  CapCatalog,
+  CoaxCable,
+  CoaxLibrary,
+  CoaxPlan,
+  CoreCatalogInfo,
+  CoreLibrary,
+  Inventory,
+  PortChoice,
+} from "./types";
 import { renderComponents, renderDesign, renderProjects, renderSchematicView } from "./view-design";
+import { renderWizard } from "./view-wizard";
+import { disposeCoaxChart, renderCoax } from "./view-coax";
 import {
   disposeCharts,
   renderDiagnostics,
@@ -21,9 +35,24 @@ import {
   renderTuning,
 } from "./view-analysis";
 
+// Manufacturer and seller pages open in the system browser, not inside the app.
+document.addEventListener("click", (event) => {
+  const target = event.target as HTMLElement | null;
+  const link = target?.closest?.("a[data-ext]") as HTMLAnchorElement | null;
+  if (!link) return;
+  event.preventDefault();
+  const url = link.getAttribute("data-ext");
+  if (!url) return;
+  call<void>("open_external", { url }).catch((error) =>
+    setToast(error instanceof Error ? error.message : String(error), "bad"),
+  );
+});
+
 const ICONS: Record<string, string> = {
+  wizard: "M2.5 13.5 10 6l2 2-7.5 7.5zM10.5 4.5l2 2M3 4.5h2.5M4.2 3.2v2.6M12.5 1.6v2M11.5 2.6h2",
   projects: "M2 4h5l2 2h5v7.5H2z",
   design: "M2 12.5C5 12.5 5 3.5 8 3.5s3 9 6 9",
+  coax: "M2 12h12M5 12V5M11 12V7",
   components: "M2 8h2l1.4-4 2.2 8 2.2-8 1.4 4H14",
   schematic: "M2 8h3V3.5h3v9h2.5V8H14",
   simulation: "M2 13.5V2.5M2 13.5h12M4 10.5l3-4.5 3 2.5 3.5-5.5",
@@ -42,11 +71,13 @@ interface NavItem {
 
 function navGroups(): Array<{ label: string; items: NavItem[] }> {
   return [
+    { label: "Start", items: [{ id: "wizard", label: "Build wizard", icon: "wizard" }] },
     { label: "Project", items: [{ id: "projects", label: "Projects", icon: "projects" }] },
     {
       label: "Design",
       items: [
         { id: "design", label: "Designer", icon: "design" },
+        { id: "coax", label: "Coax stubs", icon: "coax" },
         { id: "components", label: "Components", icon: "components", count: store.realized ? String(store.realized.network.branches.length) : undefined },
         { id: "schematic", label: "Schematic", icon: "schematic" },
       ],
@@ -83,16 +114,21 @@ function mount(): void {
   if (!app) throw new Error("Missing #app");
   app.innerHTML = `
     <div class="shell">
+      <div class="menubar-row">
+        <div class="menubar">
+          <button class="menu-btn" id="file-menu" aria-expanded="false" aria-controls="file-menu-pop">File</button>
+          <div class="menu-pop" id="file-menu-pop" hidden>
+            <button data-menu="about">About</button>
+            <div class="menu-sep"></div>
+            <button data-menu="exit">Exit</button>
+          </div>
+        </div>
+      </div>
       <header class="topbar">
         <div class="brand">
-          <div class="brand-mark">
-            <svg viewBox="0 0 24 24" fill="none" stroke="#f0aa30" stroke-width="1.8" stroke-linecap="round">
-              <path d="M2 16c4 0 4-8 8-8s4 8 8 8" />
-              <circle cx="20" cy="16" r="1.6" fill="#f0aa30" stroke="none" />
-            </svg>
-          </div>
+          <img class="brand-icon" src="${appIconUrl}" alt="" width="38" height="38" />
           <div>
-            <div class="brand-name">RF Workbench</div>
+            <div class="brand-name"><span class="rf">RF Filter</span> <span class="wb">Workbench</span></div>
             <div class="brand-sub">Downeast Skunkworks</div>
           </div>
         </div>
@@ -103,7 +139,30 @@ function mount(): void {
       <main class="main" id="view"></main>
       <footer class="statusbar" id="statusbar"></footer>
     </div>
-    <div id="toast-root"></div>`;
+    <div id="toast-root"></div>
+    <dialog class="about-dialog" id="about-dialog" aria-labelledby="about-title">
+      <button class="about-close" id="about-close" aria-label="Close">\u00d7</button>
+      <div class="about-body">
+        <img class="about-icon" src="${appIconUrl}" alt="" width="128" height="128" />
+        <h2 class="about-title" id="about-title">RF Filter Workbench</h2>
+        <p class="about-version" id="about-version">Version 0.1.0 (BETA)</p>
+        <p class="about-line">Copyright \u00a9 2026 by Downeast Skunkworks</p>
+        <p class="about-line">Gerry Hull, W1VE</p>
+        <p class="about-line">MIT Licensed</p>
+        <p class="about-line">GitHub projects at ${extLink("https://github.com/w1ve", "https://github.com/w1ve")}</p>
+        <p class="about-thanks">Special thanks to Fred Lass, K2TR for inspiration on coaxial stub work.</p>
+        <div class="about-gap"></div>
+        <p class="about-label">Component Data from</p>
+        <ul class="about-data">
+          <li><b>Capacitors</b> KYOCERA AVX (ATC), Cornell Dubilier, High Energy Corp.</li>
+          <li><b>Cores</b> Micrometals, Amidon, Magnetics, Ferroxcube</li>
+          <li><b>Coax cable</b> Belden, Times Microwave, CommScope/Andrew</li>
+        </ul>
+        <p class="about-retail">Retail part links: RF Parts and Digi-Key.</p>
+        <div class="about-gap"></div>
+        <p class="about-feedback">Feedback to <b>gerry@w1ve.com</b> welcome!</p>
+      </div>
+    </dialog>`;
 
   document.getElementById("rail")?.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>("[data-view]");
@@ -126,6 +185,61 @@ function mount(): void {
     }
     refresh();
   });
+
+  const about = document.getElementById("about-dialog") as HTMLDialogElement | null;
+  const fileButton = document.getElementById("file-menu");
+  const filePop = document.getElementById("file-menu-pop");
+  const closeMenu = () => {
+    if (!filePop) return;
+    filePop.hidden = true;
+    fileButton?.setAttribute("aria-expanded", "false");
+  };
+  const openAbout = () => {
+    if (!about) return;
+    const version = store.appInfo?.version ?? "0.1.0";
+    const label = document.getElementById("about-version");
+    if (label) label.textContent = `Version ${version} (BETA)`;
+    if (!about.open) about.showModal();
+  };
+  fileButton?.addEventListener("click", () => {
+    if (!filePop) return;
+    const open = filePop.hidden;
+    filePop.hidden = !open;
+    fileButton?.setAttribute("aria-expanded", String(open));
+  });
+  filePop?.addEventListener("click", (event) => {
+    const item = (event.target as HTMLElement).closest<HTMLElement>("[data-menu]");
+    if (!item) return;
+    closeMenu();
+    if (item.dataset["menu"] === "about") openAbout();
+    if (item.dataset["menu"] === "exit") void quitApp();
+  });
+  document.addEventListener("click", (event) => {
+    const target = event.target as HTMLElement | null;
+    if (filePop && !filePop.hidden && !target?.closest(".menubar")) {
+      closeMenu();
+    }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeMenu();
+  });
+  document.getElementById("about-close")?.addEventListener("click", () => about?.close());
+  about?.addEventListener("close", () => fileButton?.focus());
+  about?.addEventListener("click", (event) => {
+    if (event.target === about) about.close();
+  });
+}
+
+async function quitApp(): Promise<void> {
+  if (!isTauri) {
+    setToast("Exit is available in the desktop application.", "info");
+    return;
+  }
+  try {
+    await call<void>("quit_app");
+  } catch (error) {
+    setToast(error instanceof Error ? error.message : String(error), "bad");
+  }
 }
 
 let lastView = "";
@@ -207,7 +321,13 @@ function renderStatus(): void {
     <span class="sep">|</span>
     <span>${esc(store.appInfo?.platform ?? (isTauri ? "desktop" : "browser"))}</span>
     <span class="sep">|</span>
-    <span>${store.synthesis ? `${store.synthesis.order} element design` : "no design"}</span>
+    <span>${
+      store.synthesis
+        ? `${store.synthesis.order} element design`
+        : store.coax
+          ? `coax: ${store.coax.filter.stubs.length} stub${store.coax.filter.stubs.length === 1 ? "" : "s"}`
+          : "no design"
+    }</span>
     <span class="spacer"></span>
     <span>${store.measurement ? `last measurement: ${esc(store.measurement.calibration.status)}` : "not measured"}</span>
     <span class="sep">|</span>
@@ -224,6 +344,7 @@ function renderToast(): void {
 
 function render(): void {
   disposeCharts();
+  disposeCoaxChart();
   renderWorkflow();
   renderRail();
   renderTopRight();
@@ -237,11 +358,17 @@ function render(): void {
     lastView = store.view;
   }
   switch (store.view) {
+    case "wizard":
+      renderWizard(view);
+      break;
     case "projects":
       renderProjects(view);
       break;
     case "design":
       renderDesign(view);
+      break;
+    case "coax":
+      renderCoax(view);
       break;
     case "components":
       renderComponents(view);
@@ -275,18 +402,26 @@ async function boot(): Promise<void> {
   mount();
   render();
   try {
-    const [info, bands, ports, cores, inventory] = await Promise.all([
+    const [info, bands, ports, cores, inventory, coaxLib, coaxPlans, catalog, capCatalog] = await Promise.all([
       call<AppInfo>("app_info").catch(() => null),
       call<BandPreset[]>("list_bands").catch(() => []),
       call<PortChoice[]>("list_ports").catch(() => []),
-      call<CoreLibrary>("list_cores").catch(() => ({ schema_version: 1, cores: [] })),
+      call<CoreLibrary>("list_cores").catch(() => ({ schema_version: 1, catalog_version: 0, cores: [] })),
       call<Inventory>("list_inventory").catch(() => ({ schema_version: 1, items: [] })),
+      call<CoaxLibrary>("list_coax_cables").catch(() => ({ schema_version: 1, cables: [] })),
+      call<CoaxPlan[]>("list_coax_plans").catch(() => []),
+      call<CoreCatalogInfo>("core_catalog_info").catch(() => null),
+      call<CapCatalog | null>("list_capacitor_catalog").catch(() => null),
     ]);
     if (info) store.appInfo = info;
     if (bands.length) store.bands = bands;
     if (ports.length) store.ports = ports;
     store.cores = cores;
+    if (catalog) store.catalog = catalog;
+    if (capCatalog) store.capCatalog = capCatalog;
     store.inventory = inventory;
+    store.coaxCables = coaxLib.cables as CoaxCable[];
+    store.coaxPlans = coaxPlans;
     refresh();
   } catch (error) {
     setToast(`Startup: ${String(error)}`, "bad");

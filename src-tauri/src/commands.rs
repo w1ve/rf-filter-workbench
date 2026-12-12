@@ -11,10 +11,16 @@ use std::sync::MutexGuard;
 use rf_core::analysis::{self, SensitivityEntry, ToleranceResult, ToleranceSpec};
 use rf_core::bands::BandPreset;
 use rf_core::capacitor::CapacitorPart;
+use rf_core::capacitor_catalog;
+use rf_core::coax::{
+    self, CoaxDesign, CoaxFilter, CoaxLibrary, CoaxOptimizeOptions, CoaxPlan, CoaxRequest,
+    CoaxTuningReport,
+};
+use rf_core::core_catalog;
 use rf_core::inductor::{self, Core, WindingPlan};
-use rf_core::inventory::{CoreLibrary, Inventory, InventoryItem};
+use rf_core::inventory::{CoreLibrary, Inventory, InventoryItem, InventoryKind};
 use rf_core::metrics::FilterMetrics;
-use rf_core::network::{Network, Sweep, SweepConfig};
+use rf_core::network::{Network, Part, PartKind, Sweep, SweepConfig};
 use rf_core::power::{self, InductorContext, PowerConditions, PowerReport};
 use rf_core::project::{
     now_unix, CalibrationInfo, DeviceSummary, MeasurementRecord, MeasurementSource, Project,
@@ -77,6 +83,12 @@ pub fn app_log(state: State<'_, SharedAppState>) -> CmdResult<Vec<LogEntry>> {
     Ok(lock(&state)?.app_log.clone())
 }
 
+/// Close the application window and exit the process.
+#[tauri::command(rename_all = "snake_case")]
+pub fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 #[tauri::command(rename_all = "snake_case")]
 pub fn device_log(state: State<'_, SharedAppState>) -> CmdResult<Vec<LogLine>> {
     let st = lock(&state)?;
@@ -113,13 +125,63 @@ pub fn realize_design(
     state: State<'_, SharedAppState>,
     synth: Synthesis,
     options: RealizeOptions,
+    conditions: Option<PowerConditions>,
 ) -> CmdResult<RealizedDesign> {
-    let result = realize::realize(&synth, &options).map_err(err)?;
+    // Inventory parts first, then the rest of the manufacturer catalogue. The
+    // UI marks a chosen part that is not in the inventory, so a suggestion is
+    // never shown as stock the user owns. An inventoried inductor is offered
+    // inside the search window; a resonator coil must match exactly.
+    let (stock, inductors) = {
+        let st = lock(&state)?;
+        let mut list = capacitor_catalog::parts_from_inventory(&st.inventory);
+        for row in capacitor_catalog::parts() {
+            if !list.iter().any(|p| p.id == row.id) {
+                list.push(capacitor_catalog::capacitor_part(row));
+            }
+        }
+        let inductors = st
+            .inventory
+            .items
+            .iter()
+            .filter(|i| i.kind == InventoryKind::Inductor && i.quantity > 0)
+            .filter_map(|i| {
+                let value = i.value?;
+                let mut part = Part::new(
+                    PartKind::Inductor,
+                    if i.label.is_empty() {
+                        i.id.clone()
+                    } else {
+                        i.label.clone()
+                    },
+                    value,
+                );
+                part.part_id = Some(i.id.clone());
+                part.tolerance_pct = i.tolerance_pct.unwrap_or(5.0);
+                part.voltage_v = i.voltage_v;
+                part.provenance = i.provenance;
+                if let Some(source) = &i.source {
+                    part.details.insert("source".into(), source.clone());
+                }
+                if let Some(notes) = &i.notes {
+                    part.details.insert("notes".into(), notes.clone());
+                }
+                part.current_a = i
+                    .attributes
+                    .get("current_a")
+                    .and_then(|v| v.parse::<f64>().ok());
+                Some(part)
+            })
+            .collect::<Vec<_>>();
+        (list, inductors)
+    };
+    let result =
+        realize::realize_with_parts(&synth, &options, &stock, &inductors, conditions.as_ref())
+            .map_err(err)?;
     let mut st = lock(&state)?;
     st.log(
         "info",
         format!(
-            "Selected standard values: mirror error {:.1} dB, cutoff shift {}.",
+            "Selected parts: mirror error {:.1} dB, cutoff shift {}. Commercial capacitors: {} of {}.",
             result.metrics.stopband_min_attenuation_db
                 - result.ideal_metrics.stopband_min_attenuation_db,
             result
@@ -127,7 +189,9 @@ pub fn realize_design(
                 .iter()
                 .find(|d| d.contains("shift"))
                 .cloned()
-                .unwrap_or_else(|| "not available".into())
+                .unwrap_or_else(|| "not available".into()),
+            result.commercial_capacitors,
+            result.capacitor_count
         ),
     );
     Ok(result)
@@ -633,7 +697,8 @@ pub fn import_touchstone(
             status: "unknown".into(),
             collected: Vec::new(),
             saved_slot: None,
-            note: "Imported data: RF Workbench cannot know the calibration of this file.".into(),
+            note: "Imported data: RF Filter Workbench cannot know the calibration of this file."
+                .into(),
         },
         sweep,
         notes: format!(
@@ -662,7 +727,7 @@ pub fn export_touchstone(record: MeasurementRecord, path: String) -> CmdResult<S
         &s.s22,
         record.reference_ohm,
         &format!(
-            "RF Workbench measurement: {}\nCalibration: {}\nTaken: {}",
+            "RF Filter Workbench measurement: {}\nCalibration: {}\nTaken: {}",
             record.label, record.calibration.status, record.taken_unix
         ),
     )
@@ -696,9 +761,45 @@ pub fn read_import(path: String) -> CmdResult<String> {
 // Libraries
 // ---------------------------------------------------------------------------
 
+#[derive(Serialize)]
+pub struct CoreCatalogLoad {
+    pub library: CoreLibrary,
+    pub added: usize,
+    /// Present rows that were still unedited copies and are now refreshed.
+    pub updated: usize,
+    pub skipped: usize,
+}
+
 #[tauri::command(rename_all = "snake_case")]
 pub fn list_cores(state: State<'_, SharedAppState>) -> CmdResult<CoreLibrary> {
     Ok(lock(&state)?.cores.clone())
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn core_catalog_info() -> core_catalog::CatalogInfo {
+    core_catalog::info()
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn load_core_catalog(
+    app: tauri::AppHandle,
+    state: State<'_, SharedAppState>,
+) -> CmdResult<CoreCatalogLoad> {
+    let mut st = lock(&state)?;
+    let (added, updated, skipped) = st.cores.merge_catalog(core_catalog::cores());
+    storage::save_json(&storage::data_dir(&app)?.join("cores.json"), &st.cores)?;
+    st.log(
+        "info",
+        format!(
+            "Core catalogue: {added} added, {updated} refreshed, {skipped} unchanged or edited."
+        ),
+    );
+    Ok(CoreCatalogLoad {
+        library: st.cores.clone(),
+        added,
+        updated,
+        skipped,
+    })
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -711,6 +812,7 @@ pub fn save_core(
     if core.id.trim().is_empty() {
         return Err("A core needs an id (short name, e.g. T37-2).".into());
     }
+    // `upsert` clears the catalogue mark: a saved row is never replaced.
     st.cores.upsert(core);
     storage::save_json(&storage::data_dir(&app)?.join("cores.json"), &st.cores)?;
     Ok(st.cores.clone())
@@ -772,27 +874,83 @@ pub fn delete_inventory_item(
 #[tauri::command(rename_all = "snake_case")]
 pub fn list_capacitors(state: State<'_, SharedAppState>) -> CmdResult<Vec<CapacitorPart>> {
     let st = lock(&state)?;
-    Ok(st
-        .inventory
-        .items
-        .iter()
-        .filter(|i| i.kind == rf_core::inventory::InventoryKind::Capacitor)
-        .filter_map(|i| {
-            i.value.map(|v| {
-                let mut c = CapacitorPart::new(
-                    i.id.clone(),
-                    v,
-                    i.technology
-                        .unwrap_or(rf_core::capacitor::CapTechnology::Unknown),
-                );
-                c.label = i.label.clone();
-                c.tolerance_pct = i.tolerance_pct.unwrap_or(5.0);
-                c.voltage_v = i.voltage_v;
-                c.provenance = i.provenance;
-                c
-            })
-        })
-        .collect())
+    Ok(capacitor_catalog::parts_from_inventory(&st.inventory))
+}
+
+// ---------------------------------------------------------------------------
+// Capacitor catalogue
+// ---------------------------------------------------------------------------
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn capacitor_catalog_info() -> capacitor_catalog::CatalogInfo {
+    capacitor_catalog::info()
+}
+
+/// The bundled manufacturer and retail capacitor catalogue.
+#[tauri::command(rename_all = "snake_case")]
+pub fn list_capacitor_catalog() -> capacitor_catalog::CapCatalog {
+    capacitor_catalog::catalog().clone()
+}
+
+/// Copy one catalogue capacitor into the inventory.
+#[tauri::command(rename_all = "snake_case")]
+pub fn add_catalog_capacitor(
+    app: tauri::AppHandle,
+    state: State<'_, SharedAppState>,
+    id: String,
+    quantity: Option<u32>,
+) -> CmdResult<Inventory> {
+    let qty = quantity.unwrap_or(1).clamp(1, 10_000);
+    let mut st = lock(&state)?;
+    let added = capacitor_catalog::add_to_inventory(&mut st.inventory, &id, qty)
+        .ok_or_else(|| format!("No capacitor with id '{id}' is in the catalogue."))?;
+    storage::save_json(
+        &storage::data_dir(&app)?.join("inventory.json"),
+        &st.inventory,
+    )?;
+    st.log(
+        "info",
+        format!(
+            "Catalogue capacitor {} added to the inventory (quantity {}).",
+            added.id, added.quantity
+        ),
+    );
+    Ok(st.inventory.clone())
+}
+
+/// Open a manufacturer or retail page in the user's browser.
+#[tauri::command(rename_all = "snake_case")]
+pub fn open_external(url: String) -> CmdResult<()> {
+    let url = url.trim().to_string();
+    let lower = url.to_ascii_lowercase();
+    let ok_scheme = lower.starts_with("https://") || lower.starts_with("http://");
+    let safe = !url.is_empty()
+        && url.len() <= 2000
+        && url
+            .chars()
+            .all(|c| !matches!(c, '"' | '&' | '|' | '<' | '>' | '^' | '`' | '\n' | '\r'));
+    if !ok_scheme || !safe {
+        return Err("Only a plain http or https link can be opened.".into());
+    }
+
+    #[cfg(target_os = "windows")]
+    let status = std::process::Command::new("cmd")
+        .args(["/C", "start", "", &url])
+        .status();
+    #[cfg(target_os = "macos")]
+    let status = std::process::Command::new("open").arg(&url).status();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let status = std::process::Command::new("xdg-open").arg(&url).status();
+
+    match status {
+        Ok(s) if s.success() => Ok(()),
+        Ok(s) => Err(format!(
+            "The browser did not open the link (exit {}).",
+            s.code().unwrap_or(-1)
+        )
+        .into()),
+        Err(e) => Err(format!("Cannot open the link: {e}").into()),
+    }
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -835,6 +993,62 @@ pub fn design_air_core(
 #[tauri::command(rename_all = "snake_case")]
 pub fn list_bands() -> Vec<BandPreset> {
     rf_core::bands::presets()
+}
+
+// ---------------------------------------------------------------------------
+// Coaxial stub filters
+// ---------------------------------------------------------------------------
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn list_coax_cables() -> CmdResult<CoaxLibrary> {
+    Ok(coax::library())
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn list_coax_plans() -> CmdResult<Vec<CoaxPlan>> {
+    Ok(coax::plans())
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn design_coax(state: State<'_, SharedAppState>, req: CoaxRequest) -> CmdResult<CoaxDesign> {
+    let design = coax::design(&req).map_err(err)?;
+    let mut st = lock(&state)?;
+    st.log(
+        "info",
+        format!(
+            "Coax {} design: {} stubs on {} ({}).",
+            design.filter.family.label(),
+            design.filter.stubs.len(),
+            design.filter.cable_label,
+            design.filter.source
+        ),
+    );
+    Ok(design)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn coax_report(filter: CoaxFilter, sweep: SweepConfig) -> CmdResult<CoaxDesign> {
+    coax::report(&filter, &sweep).map_err(err)
+}
+
+#[tauri::command(rename_all = "snake_case")]
+pub fn optimize_coax(
+    state: State<'_, SharedAppState>,
+    filter: CoaxFilter,
+    measurement: Sweep,
+    options: CoaxOptimizeOptions,
+) -> CmdResult<CoaxTuningReport> {
+    let report = coax::optimize(&filter, &measurement, &options).map_err(err)?;
+    let mut st = lock(&state)?;
+    st.log(
+        "info",
+        format!(
+            "Coax trim fit: {} suggestion(s), confidence {}.",
+            report.suggestions.len(),
+            report.confidence
+        ),
+    );
+    Ok(report)
 }
 
 /// Load user libraries from disk into the running state.

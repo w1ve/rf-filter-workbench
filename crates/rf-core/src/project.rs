@@ -6,6 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::coax::CoaxDesign;
 use crate::error::{Error, Result};
 use crate::network::Sweep;
 use crate::power::{PowerConditions, PowerReport};
@@ -13,7 +14,7 @@ use crate::realize::{RealizeOptions, RealizedDesign};
 use crate::synthesis::{Requirements, Synthesis};
 
 /// Current project schema version.
-pub const SCHEMA_VERSION: u32 = 1;
+pub const SCHEMA_VERSION: u32 = 2;
 
 pub fn now_unix() -> u64 {
     std::time::SystemTime::now()
@@ -159,6 +160,8 @@ pub struct Project {
     pub requirements: Option<Requirements>,
     pub synthesis: Option<Synthesis>,
     pub realized: Option<RealizedDesign>,
+    /// Coaxial stub design, when the project uses one instead of a ladder.
+    pub coax: Option<CoaxDesign>,
     pub power_conditions: Option<PowerConditions>,
     pub power_report: Option<PowerReport>,
     pub measurements: Vec<MeasurementRecord>,
@@ -179,6 +182,7 @@ impl Default for Project {
             requirements: None,
             synthesis: None,
             realized: None,
+            coax: None,
             power_conditions: None,
             power_report: None,
             measurements: Vec::new(),
@@ -217,7 +221,7 @@ impl Project {
             .unwrap_or(0) as u32;
         if version > SCHEMA_VERSION {
             return Err(Error::Parse(format!(
-                "This project was written by a newer version of RF Workbench (schema {version}, \
+                "This project was written by a newer version of RF Filter Workbench (schema {version}, \
                  this build understands up to {SCHEMA_VERSION}). Update the application."
             )));
         }
@@ -268,6 +272,10 @@ fn migrate(value: &mut serde_json::Value, from: u32) -> Result<()> {
             obj.insert("schema_version".into(), serde_json::json!(1));
         }
         v = 1;
+    }
+    if v == 1 {
+        // Schema 2 adds an optional coax design. Old files need no change.
+        v = 2;
     }
     if v != SCHEMA_VERSION {
         return Err(Error::Parse(format!(
@@ -327,6 +335,14 @@ mod tests {
     }
 
     #[test]
+    fn schema_one_file_migrates_to_two() {
+        let text = r#"{"schema_version":1,"name":"One","requirements":null}"#;
+        let p = Project::from_json(text).unwrap();
+        assert_eq!(p.schema_version, SCHEMA_VERSION);
+        assert!(p.coax.is_none());
+    }
+
+    #[test]
     fn newer_schema_is_refused() {
         let text = r#"{"schema_version": 99, "name": "Future"}"#;
         let e = Project::from_json(text).unwrap_err().to_string();
@@ -337,6 +353,38 @@ mod tests {
     fn corrupt_json_is_reported_clearly() {
         let e = Project::from_json("{not json").unwrap_err().to_string();
         assert!(e.contains("not valid JSON"));
+    }
+
+    #[test]
+    fn coax_design_round_trips_and_is_optional() {
+        use crate::coax::{self, CoaxFamily, CoaxRequest, StubTermination};
+        use crate::network::SweepConfig;
+        let b = crate::bands::find("20m").unwrap();
+        let req = CoaxRequest {
+            family: CoaxFamily::BandPass,
+            cable_id: "belden-8267".into(),
+            band_id: "20m".into(),
+            passband_low_hz: b.low_hz,
+            passband_high_hz: b.high_hz,
+            stopband_low_hz: b.low_hz * 0.95,
+            stopband_high_hz: b.high_hz * 1.05,
+            passband_loss_db: 1.0,
+            stopband_attenuation_db: 15.0,
+            stub_count: 0,
+            stub_termination: StubTermination::Open,
+            stub_spacing_m: 0.0,
+            through_length_m: 0.05,
+            system_z0_ohm: 50.0,
+            sweep: SweepConfig::new(1e6, 30e6, 401),
+        };
+        let design = coax::design(&req).unwrap();
+        let mut p = Project::new("Coax");
+        p.coax = Some(design);
+        let text = p.to_json().unwrap();
+        let q = Project::from_json(&text).unwrap();
+        assert_eq!(q.coax.unwrap().filter.stubs.len(), 2);
+        let old = Project::from_json(r#"{"name":"Old"}"#).unwrap();
+        assert!(old.coax.is_none());
     }
 
     #[test]

@@ -6,7 +6,7 @@ import type { MeasurementRecord } from "./types";
 export function writeS2p(record: MeasurementRecord): string {
   const s = record.sweep;
   const lines = [
-    "! RF Workbench measurement export",
+    "! RF Filter Workbench measurement export",
     `! ${record.label}`,
     `! Source: ${record.source}`,
     `! Calibration: ${record.calibration.status}`,
