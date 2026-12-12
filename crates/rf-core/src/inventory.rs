@@ -265,8 +265,10 @@ mod tests {
             .unwrap();
         // The library version does not matter: the exact old row is the sign.
         for stamped in [0, 1, 2, 3] {
-            let mut lib = CoreLibrary::default();
-            lib.catalog_version = stamped;
+            let mut lib = CoreLibrary {
+                catalog_version: stamped,
+                ..Default::default()
+            };
             let old = crate::core_catalog::previous()
                 .iter()
                 .find(|c| c.id == "TX36/23/15-3C94")
@@ -286,8 +288,10 @@ mod tests {
 
     #[test]
     fn catalog_merge_keeps_a_saved_version_one_row() {
-        let mut lib = CoreLibrary::default();
-        lib.catalog_version = 1;
+        let mut lib = CoreLibrary {
+            catalog_version: 1,
+            ..Default::default()
+        };
         let mut edited = crate::core_catalog::previous()
             .iter()
             .find(|c| c.id == "TX36/23/15-3C94")
@@ -323,8 +327,10 @@ mod tests {
 
     #[test]
     fn catalog_merge_marks_an_unchanged_unmarked_row() {
-        let mut lib = CoreLibrary::default();
-        lib.catalog_version = 1;
+        let mut lib = CoreLibrary {
+            catalog_version: 1,
+            ..Default::default()
+        };
         let row = crate::core_catalog::cores()
             .iter()
             .find(|c| c.id == "T50-2")
