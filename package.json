@@ -1,7 +1,7 @@
 {
   "name": "rf-workbench",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "description": "RF Filter Workbench - amateur-radio RF filter design, simulation and NanoVNA measurement",
   "scripts": {

@@ -55,18 +55,22 @@ Never commit the keystore. Add these repository secrets:
 | `ANDROID_KEY_ALIAS` | `rfworkbench` |
 | `ANDROID_KEY_PASSWORD` | key password |
 
-The Android release job decodes the keystore, builds the unsigned release APK,
-aligns it, signs it with `apksigner`, and verifies the result:
+The Android release job builds the unsigned release APK, aligns it, signs it
+with `apksigner`, and verifies the result:
 
 ```bash
 "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs \
-    rf-workbench-v0.1.0.apk
+    rf-filter-workbench-v0.2.0-android.apk
 ```
 
-Without `ANDROID_KEYSTORE_BASE64` that job stops with an error, because an
-unsigned release APK cannot be installed. The **Build all platforms** workflow
-is different: it signs its APK with a key generated for that run, so you must
-uninstall an older test build before you install a newer one.
+When `ANDROID_KEYSTORE_BASE64` is set, the job uses that keystore and publishes
+`rf-filter-workbench-<tag>-android.apk`. Without the secret it makes a test key
+for the run and publishes `rf-filter-workbench-<tag>-android-sideload.apk`
+with a warning. The test-key APK installs, but a later build has a different
+signature. Testers must uninstall the old app before they install the new one,
+and export their projects first. Use the repository keystore for builds that
+update in place. The **Build all platforms** workflow also uses a key for the
+run.
 
 Sideloading: enable "Install unknown apps" for the browser or file manager,
 install the APK, then check **Settings → Apps → RF Filter Workbench → Permissions**.
@@ -80,7 +84,7 @@ The Windows release job attaches a build provenance attestation
 of them with:
 
 ```bash
-gh attestation verify "RF Filter Workbench_0.1.0_x64-setup.exe" \
+gh attestation verify "RF Filter Workbench_0.2.0_x64-setup.exe" \
     --repo w1ve/rf-filter-workbench
 ```
 

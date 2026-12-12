@@ -49,7 +49,7 @@ async function demoInvoke<T>(cmd: string, args?: Record<string, unknown>): Promi
   switch (cmd) {
     case "app_info":
       return {
-        version: "0.1.0-demo",
+        version: "0.2.0-demo",
         platform: "browser demo",
         data_dir: "(not available in the browser)",
         engine: "rf-core (sample data)",

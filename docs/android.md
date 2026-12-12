@@ -76,10 +76,13 @@ APKs land in `src-tauri/gen/android/app/build/outputs/apk/`. The generated
 it.
 
 The build workflow publishes `rf-filter-workbench-test.apk`, signed with a key
-generated for that run. It installs for a test, but a later build is signed with
-a different key, so uninstall the old app before you install the new one. Use
-the release workflow and the repository keystore for builds that update in
-place.
+generated for that run. The release workflow publishes
+`rf-filter-workbench-<tag>-android-sideload.apk` the same way when the repository
+keystore is absent. The file installs, but a later build is signed with a
+different key, so uninstall the old app before you install the new one. Export
+the projects you need first. With the keystore secrets set, the release file is
+`rf-filter-workbench-<tag>-android.apk`, signed by your key, and later builds
+update in place.
 
 sdkmanager installs Android 37 as `platforms/android-37.0`, while the generated
 Gradle file asks for `compileSdk = 37`. Make the link that Gradle expects:
@@ -104,6 +107,24 @@ and its build script adds the `USB_DEVICE_ATTACHED` intent filter and the
 `device_filter.xml` (which matches the CDC class) to the app activity. The app
 stays installable on devices without USB host support.
 
+## Sideload
+
+The beta is not on Google Play. To install it by hand:
+
+1. Download `rf-filter-workbench-<tag>-android-sideload.apk` to the phone. Use
+   the phone browser or copy the file over a USB cable.
+2. Allow the browser or file manager to install apps. The menu name changes by
+   Android version: **Settings → Apps → Special app access → Install unknown
+   apps**.
+3. Open the APK and tap **Install**. Play Protect may warn about an unknown
+   app.
+4. Connect the NanoVNA with a USB-OTG adapter and tap **OK** on the permission
+   prompt.
+5. Open the app, choose the VNA in the port list and connect.
+
+The release notes in `docs/release-notes.md` carry the same steps and the
+feedback address.
+
 ## Continuous integration
 
 `.github/workflows/build.yml` runs on every push to `main` and on demand. It
@@ -115,8 +136,11 @@ builds:
 * an Android APK.
 
 Each job uploads its artefacts. The release workflow in
-`.github/workflows/release.yml` runs on a version tag and can sign the APK with
-the repository keystore; see [docs/signing.md](signing.md).
+`.github/workflows/release.yml` runs on a version tag, creates a draft release
+with the notes from `docs/release-notes.md`, builds the same four platforms and
+publishes the beta when every job passes. It signs the APK with the repository
+keystore, or with a key made for that run when the keystore is absent; see
+[docs/signing.md](signing.md).
 
 ## Known limits
 

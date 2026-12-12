@@ -3,7 +3,10 @@
 All notable changes to RF Filter Workbench. The format follows Keep a Changelog and the
 project uses semantic versioning.
 
-## [Unreleased]
+## [0.2.0] - 2026-12-12
+
+Beta release. Adds the Android app with USB-OTG, the phone layout and
+commercial capacitor matching.
 
 ### Added
 
@@ -17,6 +20,10 @@ project uses semantic versioning.
 * A build workflow for Windows, macOS, Linux and Android. It runs on every push
   to `main` and on demand, and uploads the installers and the APK. The APK is
   signed with a key generated for that run, so it installs for a test.
+* A release workflow for a version tag. It builds the four platforms, creates a
+  draft release with the notes from `docs/release-notes.md`, and publishes the
+  beta when every job passes. Without a repository keystore it signs the APK
+  with a key made for that run and names it `...-sideload.apk`.
 * Commercial capacitor compensation. The designer now tries library capacitor
   values from half to twice the calculated value and re-tunes the hand-wound
   coils for each trial. A set is kept only when the passband stays within
@@ -173,7 +180,7 @@ First implementation of the workbench.
 ### Known limitations
 
 * NanoVNA adapters are not hardware-verified in this repository.
-* Android had no USB-OTG bridge in 0.1.0. See Unreleased for the implemented
+* Android had no USB-OTG bridge in 0.1.0. See 0.2.0 for the implemented
   transport and the Android build.
 * Lumped models only; no layout, enclosure or connector parasitics. Coax
   cable loss is a typical 10 MHz figure scaled by sqrt(f), not a measured

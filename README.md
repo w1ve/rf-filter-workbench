@@ -121,16 +121,18 @@ These are design rules, not aspirations:
 
 ## Status
 
-Version 0.1.0. The engine, the desktop shell and the browser demo build and pass
-their tests. The Android APK builds; it has no automated tests of its own.
-GitHub Actions builds Windows, macOS, Linux and Android artefacts. Physical NanoVNA testing is still outstanding on every
-platform: the protocols are tested against recorded frames, and the Android
-USB-OTG path is built but has not been run with a VNA on a phone.
+Version 0.2.0, a beta. The engine, the desktop shell and the browser demo build
+and pass their tests. The Android APK builds; it has no automated tests of its
+own. GitHub Actions builds Windows, macOS, Linux and Android artefacts.
+Physical NanoVNA testing is still outstanding on every platform: the protocols
+are tested against recorded frames, and the Android USB-OTG path is built but
+has not been run with a VNA on a phone.
 
-The latest Windows, macOS, Linux and Android files are on the
-[Actions](https://github.com/w1ve/rf-filter-workbench/actions/workflows/build.yml)
-page, under the newest **Build all platforms** run. The Android file there is a
-test build, signed with a key made for that run.
+The latest beta is on the
+[Releases](https://github.com/w1ve/rf-filter-workbench/releases) page. It holds
+the Windows installers, the universal macOS app, the Linux packages and the
+Android sideload APK. The release notes give the Android install steps. Send
+feedback to gerry@w1ve.com.
 
 ## Licence
 

@@ -2623,7 +2623,7 @@ dependencies = [
 
 [[package]]
 name = "rf-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2632,7 +2632,7 @@ dependencies = [
 
 [[package]]
 name = "rf-devices"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rf-core",
  "serde",
@@ -2670,7 +2670,7 @@ dependencies = [
 
 [[package]]
 name = "rfworkbench"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "rf-core",
  "rf-devices",

@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing tag to release, for example v0.1.0"
+        description: "Existing tag to release, for example v0.2.0"
         required: true
 
 permissions:
@@ -15,9 +15,39 @@ permissions:
   id-token: write
   attestations: write
 
+env:
+  RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
 jobs:
+  create-release:
+    name: Create the draft release
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      # The notes live in docs/release-notes.md. The release starts as a draft
+      # so the assets arrive before anyone sees it. The publish job turns it on
+      # only when every build passed.
+      - name: Create the draft release with the notes
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TITLE="RF Filter Workbench ${RELEASE_TAG} Beta"
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --draft --prerelease \
+              --title "$TITLE" --notes-file docs/release-notes.md
+          else
+            gh release create "$RELEASE_TAG" --draft --prerelease --verify-tag \
+              --title "$TITLE" --notes-file docs/release-notes.md
+          fi
+          gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,url
+
   desktop:
     name: Desktop (${{ matrix.platform }})
+    needs: create-release
     strategy:
       fail-fast: false
       matrix:
@@ -32,7 +62,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
 
       - uses: actions/setup-node@v4
         with:
@@ -56,8 +86,9 @@ jobs:
 
       - run: npm ci
 
-      # macOS signing is only attempted when the paid Developer ID secrets
-      # exist. Without them the build is unsigned, and the release notes say so.
+      # The draft release already exists, so the action only uploads the
+      # bundles. macOS signing is attempted only when the paid Developer ID
+      # secrets exist; without them the build is unsigned, as the notes say.
       - name: Build and attach
         uses: tauri-apps/tauri-action@v0
         env:
@@ -71,11 +102,9 @@ jobs:
           APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         with:
-          tagName: ${{ github.event.inputs.tag || github.ref_name }}
-          releaseName: "RF Filter Workbench ${{ github.event.inputs.tag || github.ref_name }}"
-          releaseBody: "See CHANGELOG.md. Windows and macOS signatures depend on the secrets present in the repository; unsigned artefacts are labelled in the release notes."
+          tagName: ${{ env.RELEASE_TAG }}
+          releaseName: "RF Filter Workbench ${{ env.RELEASE_TAG }} Beta"
           releaseDraft: true
-          prerelease: false
           args: ${{ matrix.args }}
 
       - name: Attest build provenance
@@ -88,11 +117,12 @@ jobs:
 
   android:
     name: Android APK
+    needs: create-release
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
 
       - uses: actions/setup-node@v4
         with:
@@ -113,6 +143,8 @@ jobs:
           yes | "$SDKMANAGER" --licenses > /dev/null || true
           "$SDKMANAGER" "platform-tools" "platforms;android-37.0" "build-tools;37.0.0" \
                         "ndk;26.1.10909125"
+          # sdkmanager installs API 37 as android-37.0, but Gradle asks for
+          # android-37. The runner image has the same mismatch.
           ln -sfn "$ANDROID_HOME/platforms/android-37.0" "$ANDROID_HOME/platforms/android-37"
           echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
@@ -134,35 +166,62 @@ jobs:
       - name: Build the APK
         run: npm run tauri android build -- --apk
 
-      - name: Decode the keystore
-        env:
-          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-        run: |
-          if [ -z "$KEYSTORE" ]; then
-            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret: the APK cannot be signed."
-            exit 1
-          fi
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.jks"
-
+      # A release build is unsigned. Sign it with the repository keystore when
+      # the secrets exist. Otherwise make a key for this run so the beta can be
+      # sideloaded, and say so in the file name and the job summary.
       - name: Sign and verify
         env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           BT="$ANDROID_HOME/build-tools/37.0.0"
-          INPUT=$(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk" | head -1)
-          echo "signing $INPUT"
+          INPUT=$(find src-tauri/gen/android/app/build/outputs/apk -name "*-release-unsigned.apk" | head -1)
+          test -n "$INPUT"
+          echo "Signing $INPUT"
           "$BT/zipalign" -f -p 4 "$INPUT" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" \
-            --ks-pass "pass:$STORE_PASS" --ks-key-alias "$KEY_ALIAS" \
-            --key-pass "pass:$KEY_PASS" \
-            --out "rf-workbench-${GITHUB_REF_NAME}.apk" "$RUNNER_TEMP/aligned.apk"
-          "$BT/apksigner" verify --print-certs "rf-workbench-${GITHUB_REF_NAME}.apk"
+          if [ -n "${KEYSTORE_B64:-}" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            OUT="rf-filter-workbench-${RELEASE_TAG}-android.apk"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" \
+              --ks-pass "pass:$STORE_PASS" --ks-key-alias "$KEY_ALIAS" \
+              --key-pass "pass:$KEY_PASS" \
+              --out "$OUT" "$RUNNER_TEMP/aligned.apk"
+            echo "Signed $OUT with the repository keystore." >> "$GITHUB_STEP_SUMMARY"
+          else
+            OUT="rf-filter-workbench-${RELEASE_TAG}-android-sideload.apk"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/sideload.jks" \
+              -storepass android -keypass android -alias androiddebugkey \
+              -dname "CN=Android Test,O=RF Filter Workbench,C=US" \
+              -keyalg RSA -keysize 2048 -validity 10000
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/sideload.jks" \
+              --ks-pass pass:android --ks-key-alias androiddebugkey \
+              --key-pass pass:android \
+              --out "$OUT" "$RUNNER_TEMP/aligned.apk"
+            echo "::warning::No ANDROID_KEYSTORE_BASE64 secret. $OUT is signed with a key made for this run. Uninstall this build before the next one."
+            echo "Signed $OUT with a test key made for this run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          "$BT/apksigner" verify "$OUT"
+          "$BT/apksigner" verify --print-certs "$OUT" | head -3 >> "$GITHUB_STEP_SUMMARY"
+          echo "APK=$OUT" >> "$GITHUB_ENV"
 
-      - name: Attach to the release
-        uses: softprops/action-gh-release@v2
-        with:
-          draft: true
-          files: rf-workbench-*.apk
+      - name: Attach the APK to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$RELEASE_TAG" "$APK" --clobber
+
+  publish:
+    name: Publish the release
+    needs: [desktop, android]
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Publish the beta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease
+          gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,tagName,url,assets \
+            --jq '{tag: .tagName, draft: .isDraft, prerelease: .isPrerelease, url: .url, assets: [.assets[].name]}'

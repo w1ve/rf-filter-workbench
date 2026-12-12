@@ -149,7 +149,7 @@ function mount(): void {
       <div class="about-body">
         <img class="about-icon" src="${appIconUrl}" alt="" width="128" height="128" />
         <h2 class="about-title" id="about-title">RF Filter Workbench</h2>
-        <p class="about-version" id="about-version">Version 0.1.0 (BETA)</p>
+        <p class="about-version" id="about-version">Version 0.2.0 (BETA)</p>
         <p class="about-line">Copyright \u00a9 2026 by Downeast Skunkworks</p>
         <p class="about-line">Gerry Hull, W1VE</p>
         <p class="about-line">MIT Licensed</p>
@@ -218,7 +218,7 @@ function mount(): void {
   };
   const openAbout = () => {
     if (!about) return;
-    const version = store.appInfo?.version ?? "0.1.0";
+    const version = store.appInfo?.version ?? "0.2.0";
     const label = document.getElementById("about-version");
     if (label) label.textContent = `Version ${version} (BETA)`;
     if (!about.open) about.showModal();
@@ -314,7 +314,7 @@ function renderRail(): void {
       )
       .join("") +
     `<div class="rail-foot">
-      <b>${esc(store.appInfo?.version ?? "0.1.0")}</b> \u00b7 ${esc(store.appInfo?.engine ?? "rf-core")}<br />
+      <b>${esc(store.appInfo?.version ?? "0.2.0")}</b> \u00b7 ${esc(store.appInfo?.engine ?? "rf-core")}<br />
       Lumped models are valid below self-resonance. Measure the built filter.
     </div>`;
 }

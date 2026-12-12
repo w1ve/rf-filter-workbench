@@ -107,7 +107,6 @@ and AppImage, and the Android APK. Each job uploads its artefacts.
 The Android artefact contains `rf-filter-workbench-test.apk`, signed with a key
 that is generated for that run, so it installs for a test. Android will not
 update an app signed with a different key: uninstall an older test build first.
-The release workflow signs with the repository keystore instead.
 
 `.github/workflows/ci.yml` runs, on every push and pull request:
 
@@ -116,9 +115,11 @@ The release workflow signs with the repository keystore instead.
 2. `npm ci`, `npm run build`;
 3. a Tauri build on Ubuntu only (fast feedback that the shell still links).
 
-`.github/workflows/release.yml` runs on a version tag and builds the
-installers, the Android APK and the provenance attestation; see
-[docs/signing.md](signing.md).
+`.github/workflows/release.yml` runs on a version tag. It creates a draft
+release with the notes from `docs/release-notes.md`, builds the installers, the
+Android APK and the provenance attestation, and publishes the beta when every
+job passes. Without the repository keystore the APK is signed with a key made
+for that run and named `...-sideload.apk`; see [docs/signing.md](signing.md).
 
 ## Troubleshooting
 
