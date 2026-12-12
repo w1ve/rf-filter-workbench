@@ -239,6 +239,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release edit "$RELEASE_TAG" --draft=false --prerelease
+          gh release edit "$RELEASE_TAG" --draft=false --prerelease \
+            --repo "$GITHUB_REPOSITORY"
           gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,tagName,url,assets \
+            --repo "$GITHUB_REPOSITORY" \
             --jq '{tag: .tagName, draft: .isDraft, prerelease: .isPrerelease, url: .url, assets: [.assets[].name]}'

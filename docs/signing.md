@@ -27,9 +27,22 @@ its `SIGNPATH_*` secrets before you claim a signed installer.
 * Apple grants fee waivers only to non-profit, educational and government
   organisations. A hobby project does not qualify.
 
-The workflow builds an unsigned `.dmg` unless the Apple secrets below are set,
-and the release notes tell macOS users to right-click → Open, or to build from
-source. That is the honest option without the paid account.
+The workflow builds an unsigned `.dmg` unless these repository secrets are
+set:
+
+| Secret | Value |
+|---|---|
+| `APPLE_CERTIFICATE` | base64 of the Developer ID `.p12` |
+| `APPLE_CERTIFICATE_PASSWORD` | password for that `.p12` |
+| `APPLE_SIGNING_IDENTITY` | for example `Developer ID Application: Name (TEAMID)` |
+| `APPLE_ID` | Apple account email |
+| `APPLE_PASSWORD` | app-specific password |
+| `APPLE_TEAM_ID` | team ID |
+
+The workflow adds them only when `APPLE_CERTIFICATE` is set, so an empty
+secret does not make Tauri import an empty certificate. The release notes tell
+macOS users to right-click → Open, or to build from source. That is the honest
+option without the paid account.
 
 ## Linux
 
