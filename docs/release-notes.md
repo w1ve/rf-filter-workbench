@@ -14,9 +14,9 @@ happened. A short note is enough.
 
 | Platform | File | First run |
 |---|---|---|
-| Windows 10/11 (x64) | `RF Filter Workbench_0.2.0_x64-setup.exe` or `..._x64_en-US.msi` | Unsigned. SmartScreen: **More info → Run anyway**. |
-| macOS (Intel and Apple silicon) | `RF Filter Workbench_0.2.0_universal.dmg` | Unsigned and not notarised. Right-click the app, then **Open**. |
-| Linux (x86-64) | `RF Filter Workbench_0.2.0_amd64.deb` or `..._amd64.AppImage` | `.deb`: `sudo apt install "./RF Filter Workbench_0.2.0_amd64.deb"`. AppImage: `chmod +x` the file, then run it. |
+| Windows 10/11 (x64) | `RF.Filter.Workbench_0.2.0_x64-setup.exe` or `..._x64_en-US.msi` | Unsigned. SmartScreen: **More info → Run anyway**. |
+| macOS (Intel and Apple silicon) | `RF.Filter.Workbench_0.2.0_universal.dmg` | Unsigned and not notarised. Right-click the app, then **Open**. |
+| Linux (x86-64) | `RF.Filter.Workbench_0.2.0_amd64.deb` or `..._amd64.AppImage` | `.deb`: `sudo apt install "./RF.Filter.Workbench_0.2.0_amd64.deb"`. AppImage: `chmod +x` the file, then run it. |
 | Android 7.0 or newer | `rf-filter-workbench-v0.2.0-android-sideload.apk` | Install by hand. Steps below. |
 
 The desktop files are unsigned. Certificates cost money. Windows and macOS
