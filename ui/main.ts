@@ -125,6 +125,9 @@ function mount(): void {
         </div>
       </div>
       <header class="topbar">
+        <button class="nav-toggle" id="nav-toggle" aria-label="Open navigation" aria-controls="rail" aria-expanded="false">
+          <svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2 4h12M2 8h12M2 12h12" /></svg>
+        </button>
         <div class="brand">
           <img class="brand-icon" src="${appIconUrl}" alt="" width="38" height="38" />
           <div>
@@ -136,6 +139,7 @@ function mount(): void {
         <div class="top-right" id="top-right"></div>
       </header>
       <aside class="rail" id="rail"></aside>
+      <div class="rail-scrim" id="rail-scrim" hidden></div>
       <main class="main" id="view"></main>
       <footer class="statusbar" id="statusbar"></footer>
     </div>
@@ -164,6 +168,23 @@ function mount(): void {
       </div>
     </dialog>`;
 
+  const rail = document.getElementById("rail");
+  const navToggle = document.getElementById("nav-toggle");
+  const scrim = document.getElementById("rail-scrim");
+  const narrow = (): boolean => window.matchMedia("(max-width: 900px)").matches;
+  const setNav = (open: boolean): void => {
+    const show = open && narrow();
+    rail?.classList.toggle("open", show);
+    navToggle?.setAttribute("aria-expanded", String(show));
+    navToggle?.setAttribute("aria-label", show ? "Close navigation" : "Open navigation");
+    rail?.setAttribute("aria-hidden", String(narrow() && !show));
+    if (scrim) scrim.hidden = !show;
+  };
+  navToggle?.addEventListener("click", () => setNav(!rail?.classList.contains("open")));
+  scrim?.addEventListener("click", () => setNav(false));
+  window.addEventListener("resize", () => setNav(false));
+  setNav(false);
+
   document.getElementById("rail")?.addEventListener("click", (event) => {
     const button = (event.target as HTMLElement).closest<HTMLElement>("[data-view]");
     if (!button) return;
@@ -172,6 +193,7 @@ function mount(): void {
       store.view = view;
       lastView = "";
     }
+    setNav(false);
     refresh();
   });
 
@@ -221,7 +243,10 @@ function mount(): void {
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeMenu();
+    if (event.key === "Escape") {
+      closeMenu();
+      setNav(false);
+    }
   });
   document.getElementById("about-close")?.addEventListener("click", () => about?.close());
   about?.addEventListener("close", () => fileButton?.focus());
@@ -304,7 +329,7 @@ function renderTopRight(): void {
     <span class="pill ${device ? (device.info.hardware_verified ? "ok" : "warn") : ""}">
       <span class="dot"></span>${device ? esc(device.info.model) : "No instrument"}
     </span>
-    <span class="pill ${store.measurement ? "ok" : ""}"><span class="dot"></span>${
+    <span class="pill measurement-pill ${store.measurement ? "ok" : ""}"><span class="dot"></span>${
       store.measurement ? "Measurements" : "Design only"
     }</span>`;
 }

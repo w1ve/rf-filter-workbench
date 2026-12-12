@@ -20,11 +20,13 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 serde.workspace = true
 serde_json.workspace = true
+[target.'cfg(not(target_os = "android"))'.dependencies]
 rf-core.workspace = true
-# The serial transport is a desktop feature. Android builds disable it with
-# --no-default-features and use the USB host bridge described in docs/android.md.
-rf-devices.workspace = true
+# Desktop and iOS use the plain serial transport. Android has no tty devices,
+# so it uses the USB host bridge below instead.
+rf-devices = { workspace = true, features = ["serial"] }
 
-[features]
-default = ["desktop-serial"]
-desktop-serial = ["rf-devices/serial"]
+[target.'cfg(target_os = "android")'.dependencies]
+rf-core.workspace = true
+rf-devices.workspace = true
+tauri-plugin-serialplugin = "4.2"

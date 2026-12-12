@@ -11,13 +11,19 @@ No GPL or AGPL source code is copied into this repository.
 | `serde_json` | 1.x | MIT OR Apache-2.0 | JSON project files, demo fixture |
 | `thiserror` | 2.x | MIT OR Apache-2.0 | Error types in the engine |
 | `serialport` | 4.7 | MPL-2.0 | Desktop serial transport (optional feature) |
+| `tauri-plugin-serialplugin` | 4.2 | MIT OR Apache-2.0 | Android USB-OTG serial transport |
+| `serialplugin-core` | 0.2 | MIT OR Apache-2.0 | Serial manager used by the plugin |
+| `android-usb-serial` | 0.2 | MIT OR Apache-2.0 | Android USB serial drivers used by the plugin |
+| `serial-codec` | 0.1 | MPL-2.0 | Framing and command codecs used by the plugin |
 | `tauri` | 2.x | MIT OR Apache-2.0 | Desktop and mobile application shell |
 | `tauri-build` | 2.x | MIT OR Apache-2.0 | Build script for the Tauri application |
 | `tauri-plugin-dialog` | 2.x | MIT OR Apache-2.0 | Native file open/save dialogs |
 
-`serialport` is Mozilla Public License 2.0. It is used unmodified as a
-dependency and is not linked into any GPL work. If you redistribute binaries,
-keep the licence text that the crate ships.
+`serialport` and `serial-codec` are Mozilla Public License 2.0. They are used
+unmodified as dependencies and are not linked into any GPL work. If you
+redistribute binaries, keep the licence text that the crates ship. The Android
+USB support is only compiled into the Android build; the desktop builds do not
+load it.
 
 ## JavaScript dependencies
 

@@ -36,8 +36,12 @@ use rf_devices::{
 use serde::{Deserialize, Serialize};
 use tauri::State;
 
-use crate::state::{LogEntry, SharedAppState};
+use crate::state::{AppState, LogEntry, SharedAppState};
 use crate::storage;
+#[cfg(target_os = "android")]
+use tauri::Manager;
+#[cfg(target_os = "android")]
+use tauri_plugin_serialplugin::api::SerialPort;
 
 type CmdResult<T> = Result<T, String>;
 
@@ -403,7 +407,7 @@ pub struct PortChoice {
 }
 
 #[tauri::command(rename_all = "snake_case")]
-pub fn list_ports() -> CmdResult<Vec<PortChoice>> {
+pub fn list_ports(app: tauri::AppHandle) -> CmdResult<Vec<PortChoice>> {
     let mut out = vec![PortChoice {
         path: "mock".into(),
         label: "Mock instrument (no hardware)".into(),
@@ -411,16 +415,57 @@ pub fn list_ports() -> CmdResult<Vec<PortChoice>> {
         protocol: ProtocolChoice::Mock,
         note: "Synthetic measurements from a circuit model. No hardware is used.".into(),
     }];
-    for p in discovery::list_ports() {
-        out.push(PortChoice {
-            path: p.path,
-            label: p.label,
-            known_model: p.known_model,
-            protocol: p.protocol,
-            note: p.note,
-        });
+    #[cfg(target_os = "android")]
+    {
+        out.extend(android_ports(&app));
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = &app;
+        for p in discovery::list_ports() {
+            out.push(PortChoice {
+                path: p.path,
+                label: p.label,
+                known_model: p.known_model,
+                protocol: p.protocol,
+                note: p.note,
+            });
+        }
     }
     Ok(out)
+}
+
+/// USB devices attached through Android's USB host (OTG) API.
+#[cfg(target_os = "android")]
+fn android_ports(app: &tauri::AppHandle) -> Vec<PortChoice> {
+    let serial = app.state::<SerialPort<tauri::Wry>>();
+    let Ok(ports) = serial.available_ports_detailed() else {
+        return Vec::new();
+    };
+    ports
+        .into_iter()
+        .map(|p| {
+            let known = match (p.vid, p.pid) {
+                (Some(vid), Some(pid)) => discovery::identify_usb(vid, pid),
+                _ => None,
+            };
+            let usb_name = p.product.clone().or_else(|| p.manufacturer.clone());
+            PortChoice {
+                path: p.path.clone(),
+                label: match &usb_name {
+                    Some(name) => format!("{} - {name}", p.path),
+                    None => p.path.clone(),
+                },
+                known_model: known.map(|k| k.0.to_string()),
+                protocol: known.map(|k| k.1).unwrap_or(ProtocolChoice::Auto),
+                note: known.map(|k| k.2.to_string()).unwrap_or_else(|| {
+                    "Android USB device. Grant the USB permission prompt. Select it only if you \
+                     know the instrument is a NanoVNA."
+                        .into()
+                }),
+            }
+        })
+        .collect()
 }
 
 #[derive(Serialize)]
@@ -430,45 +475,40 @@ pub struct ConnectionInfo {
     pub transport: String,
 }
 
-#[cfg(feature = "desktop-serial")]
+#[cfg(not(target_os = "android"))]
 fn open_serial(path: &str) -> CmdResult<Box<dyn Transport>> {
     let t = rf_devices::transport::serial::SerialTransport::open(path, 115_200)
         .map_err(|e| e.to_string())?;
     Ok(Box::new(t))
 }
 
-#[cfg(not(feature = "desktop-serial"))]
-fn open_serial(_path: &str) -> CmdResult<Box<dyn Transport>> {
-    Err(
-        "Serial ports are not available in this build. On Android, USB-C OTG support requires \
-         the Android build; see docs/android.md."
-            .to_string(),
-    )
-}
-
-#[tauri::command(rename_all = "snake_case")]
-pub fn connect(
-    state: State<'_, SharedAppState>,
-    port: String,
-    protocol: ProtocolChoice,
-) -> CmdResult<ConnectionInfo> {
-    let mut st = lock(&state)?;
+fn begin_connection(st: &mut AppState) {
     st.disconnect();
     if let Ok(mut log) = st.device_log.lock() {
         log.clear();
     }
+}
 
-    let device: Box<dyn NanoVnaDevice> = if port == "mock" || protocol == ProtocolChoice::Mock {
-        Box::new(rf_devices::mock::MockDevice::new(
-            rf_devices::mock::MockSpec::default(),
-        ))
-    } else {
-        let transport = open_serial(&port)?;
-        let logging: Box<dyn Transport> =
-            Box::new(LoggingTransport::new(transport, st.device_log.clone()));
-        rf_devices::open(logging, protocol).map_err(err)?
-    };
+fn mock_device() -> Box<dyn NanoVnaDevice> {
+    Box::new(rf_devices::mock::MockDevice::new(
+        rf_devices::mock::MockSpec::default(),
+    ))
+}
 
+fn open_device(
+    transport: Box<dyn Transport>,
+    protocol: ProtocolChoice,
+    log: std::sync::Arc<std::sync::Mutex<Vec<LogLine>>>,
+) -> CmdResult<Box<dyn NanoVnaDevice>> {
+    let logging: Box<dyn Transport> = Box::new(LoggingTransport::new(transport, log));
+    rf_devices::open(logging, protocol).map_err(err)
+}
+
+fn finish_connection(
+    st: &mut AppState,
+    mut device: Box<dyn NanoVnaDevice>,
+    protocol: ProtocolChoice,
+) -> CmdResult<ConnectionInfo> {
     let info = device.info().clone();
     st.log(
         if info.hardware_verified {
@@ -478,7 +518,6 @@ pub fn connect(
         },
         format!("Connected to {} via {}.", info.model, protocol.label()),
     );
-    let mut device = device;
     let calibration = device
         .calibration_status()
         .unwrap_or_else(|e| CalibrationStatus::not_accessible(e.to_string()));
@@ -491,6 +530,50 @@ pub fn connect(
         calibration,
         transport,
     })
+}
+
+#[cfg(not(target_os = "android"))]
+#[tauri::command(rename_all = "snake_case")]
+pub fn connect(
+    state: State<'_, SharedAppState>,
+    port: String,
+    protocol: ProtocolChoice,
+) -> CmdResult<ConnectionInfo> {
+    let mut st = lock(&state)?;
+    begin_connection(&mut st);
+    let device: Box<dyn NanoVnaDevice> = if port == "mock" || protocol == ProtocolChoice::Mock {
+        mock_device()
+    } else {
+        let transport = open_serial(&port)?;
+        open_device(transport, protocol, st.device_log.clone())?
+    };
+    finish_connection(&mut st, device, protocol)
+}
+
+/// Android connects on a worker thread: opening the USB device asks for the
+/// system permission prompt and the protocol probe blocks until the VNA answers.
+#[cfg(target_os = "android")]
+#[tauri::command(rename_all = "snake_case")]
+pub async fn connect(
+    app: tauri::AppHandle,
+    port: String,
+    protocol: ProtocolChoice,
+) -> CmdResult<ConnectionInfo> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<SharedAppState>();
+        let serial = app.state::<SerialPort<tauri::Wry>>().inner().clone();
+        let mut st = lock(&state)?;
+        begin_connection(&mut st);
+        let device: Box<dyn NanoVnaDevice> = if port == "mock" || protocol == ProtocolChoice::Mock {
+            mock_device()
+        } else {
+            let transport = crate::usb_serial::AndroidUsbTransport::open(serial, &port)?;
+            open_device(Box::new(transport), protocol, st.device_log.clone())?
+        };
+        finish_connection(&mut st, device, protocol)
+    })
+    .await
+    .map_err(|e| format!("The connection task stopped: {e}"))?
 }
 
 #[tauri::command(rename_all = "snake_case")]
@@ -516,7 +599,7 @@ pub fn device_info(state: State<'_, SharedAppState>) -> CmdResult<Option<Connect
     }))
 }
 
-#[tauri::command(rename_all = "snake_case")]
+#[tauri::command(async, rename_all = "snake_case")]
 pub fn calibration_status(state: State<'_, SharedAppState>) -> CmdResult<CalibrationStatus> {
     let mut st = lock(&state)?;
     let device = st
@@ -528,7 +611,7 @@ pub fn calibration_status(state: State<'_, SharedAppState>) -> CmdResult<Calibra
     Ok(status)
 }
 
-#[tauri::command(rename_all = "snake_case")]
+#[tauri::command(async, rename_all = "snake_case")]
 pub fn calibrate(
     state: State<'_, SharedAppState>,
     action: String,
@@ -575,7 +658,7 @@ pub fn calibrate(
     Ok(status)
 }
 
-#[tauri::command(rename_all = "snake_case")]
+#[tauri::command(async, rename_all = "snake_case")]
 pub fn acquire(
     state: State<'_, SharedAppState>,
     start_hz: f64,

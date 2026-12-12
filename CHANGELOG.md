@@ -7,6 +7,15 @@ project uses semantic versioning.
 
 ### Added
 
+* Android app with USB-OTG support for the NanoVNA. Both families present a
+  CDC-ACM port: the H/H4/F on `0483:5740` and the V2/S-A-A-2/LiteVNA on
+  `04b4:0008`. Android asks for USB permission on the first connection. The
+  APK builds, but it has not been run with a VNA on a phone yet.
+* Responsive layout for phones and narrow windows: the navigation rail becomes
+  a drawer with a menu button, the grids stack, charts shrink and wide tables
+  scroll inside their card instead of widening the page.
+* A build workflow for Windows, macOS, Linux and Android. It runs on every push
+  to `main` and on demand, and uploads the installers and the APK.
 * Commercial capacitor compensation. The designer now tries library capacitor
   values from half to twice the calculated value and re-tunes the hand-wound
   coils for each trial. A set is kept only when the passband stays within
@@ -22,6 +31,12 @@ project uses semantic versioning.
 
 ### Changed
 
+* The serial transport is chosen by target: desktop builds use `serialport`,
+  and Android uses `tauri-plugin-serialplugin` with the Rust protocol adapters
+  unchanged. The Android build no longer needs `--no-default-features` or a
+  manifest patch script.
+* The application window can be made as narrow as 360 px, so the same layout can
+  be checked on a desktop before it goes on a phone.
 * The build-list control is now **Match commercial capacitor values and
   re-tune the coils**. The search window still applies to E-series values and
   stocked coils; commercial capacitors use the wider half-to-twice window.
@@ -155,8 +170,8 @@ First implementation of the workbench.
 ### Known limitations
 
 * NanoVNA adapters are not hardware-verified in this repository.
-* The Android APK has not been built here (no SDK/NDK/JDK 17 available), and the
-  Android USB-OTG bridge is not implemented yet.
+* Android had no USB-OTG bridge in 0.1.0. See Unreleased for the implemented
+  transport and the Android build.
 * Lumped models only; no layout, enclosure or connector parasitics. Coax
   cable loss is a typical 10 MHz figure scaled by sqrt(f), not a measured
   loss curve, and stub tap geometry is not modelled.

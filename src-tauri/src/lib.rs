@@ -6,13 +6,20 @@
 mod commands;
 mod state;
 mod storage;
+#[cfg(target_os = "android")]
+mod usb_serial;
 
 use state::SharedAppState;
 use tauri::Manager;
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_dialog::init())
+    let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
+    // The Android build talks to the NanoVNA through USB OTG. Desktop builds
+    // keep the plain serialport transport and do not load the plugin.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_serialplugin::init());
+    builder
         .manage(SharedAppState::default())
         .setup(|app| {
             if let Ok(dir) = app.path().app_data_dir() {

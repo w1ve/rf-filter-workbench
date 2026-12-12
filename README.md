@@ -121,10 +121,11 @@ These are design rules, not aspirations:
 
 ## Status
 
-Version 0.1.0. The engine, the desktop shell and the browser demo build and
-pass their tests. Physical NanoVNA testing and the Android APK build need
-hardware and an Android SDK respectively; both are documented and neither is
-claimed as verified.
+Version 0.1.0. The engine, the desktop shell, the browser demo and the Android
+app build and pass their tests. GitHub Actions builds Windows, macOS, Linux and
+Android artefacts. Physical NanoVNA testing is still outstanding on every
+platform: the protocols are tested against recorded frames, and the Android
+USB-OTG path is built but has not been run with a VNA on a phone.
 
 ## Licence
 

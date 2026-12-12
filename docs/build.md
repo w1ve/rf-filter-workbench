@@ -83,7 +83,26 @@ The bundle list is in `src-tauri/tauri.conf.json`. Icons are generated from
 `appicon.svg` by `python tools/make_icons.py`; no binary asset is checked in
 that cannot be reproduced.
 
+## Android
+
+The Android app uses the same engine and interface. The desktop serial driver is
+not compiled for Android; the app uses the USB host plugin instead, so a phone
+can talk to a NanoVNA over USB-OTG. See [docs/android.md](android.md) for the
+SDK, NDK and signing steps.
+
+```bash
+npm run tauri android init -- --ci
+npm run tauri android build -- --apk
+```
+
+The APK lands in `src-tauri/gen/android/app/build/outputs/apk/`. The generated
+project is not committed.
+
 ## Continuous integration
+
+`.github/workflows/build.yml` builds the four platforms on every push to `main`
+and on demand: Windows installers, a universal macOS app and DMG, Linux `.deb`
+and AppImage, and the Android APK. Each job uploads its artefacts.
 
 `.github/workflows/ci.yml` runs, on every push and pull request:
 

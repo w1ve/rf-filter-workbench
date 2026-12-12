@@ -381,6 +381,7 @@ export function renderNanovna(root: HTMLElement): void {
   const device = store.device;
   const measurement = store.measurement;
   const ports = store.ports;
+  const android = (store.appInfo?.platform ?? "").toLowerCase().startsWith("android");
 
   root.innerHTML = `
     <div class="page-head">
@@ -414,9 +415,11 @@ export function renderNanovna(root: HTMLElement): void {
                       .join("")
                   : `<option value="mock">Mock instrument (no hardware)</option>`
               }</select>`,
-              ports.some((p) => p.path !== "mock")
-                ? "Detected ports are listed with the model the USB id suggests."
-                : "No serial port was detected. Use the mock instrument to try the workflow, or check the cable and drivers.",
+              android
+                ? "Android lists the USB devices attached by OTG. Grant the USB permission prompt when it appears."
+                : ports.some((p) => p.path !== "mock")
+                  ? "Detected ports are listed with the model the USB id suggests."
+                  : "No serial port was detected. Use the mock instrument to try the workflow, or check the cable and drivers.",
             )}
             ${field(
               "Protocol",

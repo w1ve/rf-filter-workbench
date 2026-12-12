@@ -250,6 +250,28 @@ Change one part, measure again, and keep the result as a revision. The tool
 refuses to suggest a change larger than 35 %. A large correction is usually a
 calibration plane, connector or lead-length problem, not a part tolerance.
 
+## Use a phone or tablet
+
+The Android app has the same screens. It talks to a NanoVNA through the phone's
+USB-OTG port.
+
+1. Use a USB-C OTG adapter and a data cable. Many charge-only cables do not
+   work.
+2. Plug the VNA into the phone. Android asks which app should open it. Choose
+   RF Filter Workbench.
+3. Open **NanoVNA** and press **Refresh ports**. The VNA appears in the Port
+   list.
+4. Press **Connect**. Android asks for USB permission the first time. Allow it.
+5. Calibrate and acquire as on a desktop.
+
+A phone may not supply enough current for a long sweep. Use a powered OTG hub if
+the VNA disconnects or the app stops during a sweep. The Android emulator cannot
+pass a USB device through, so test with a real phone.
+
+The app stores projects in its own folder on the phone. Set a project name and
+press **Save project** to keep one. The export buttons write a copy you can move
+to a computer.
+
 ## Coax stub filters
 
 **Design → Coax stubs** covers HF stub filters from 1 to 30 MHz. Choose

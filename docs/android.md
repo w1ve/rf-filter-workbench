@@ -1,44 +1,45 @@
 # Android
 
-## Status: prepared, not built here
+## Status
 
-The repository contains the Android build configuration, the USB host
-declarations and the signing/release pipeline. **An APK has not been built or
-run from this machine**: there is no Android SDK or NDK installed and the
-available JDK is 11 (Tauri mobile needs 17). The Android USB-OTG transport is
-also **not implemented**: the Rust serial transport used on desktop cannot open
-`/dev/ttyUSB*` on stock Android.
+The Android app builds, and the USB-OTG transport is implemented. The transport
+uses the `tauri-plugin-serialplugin` Android library: Android asks for USB
+permission, claims the CDC-ACM interface and passes the bytes to the same Rust
+protocol adapters the desktop app uses.
 
-Do not describe the Android build as working until the steps below have been
-run and the APK has been installed on a device.
+The APK has **not been run on a phone with a NanoVNA in this project yet**. The
+code builds; the first real connection is still a test. Record the phone, the
+VNA model, its firmware and the USB ID when you try it.
 
-## What is in place
+## Supported instruments
 
-* `src-tauri/Cargo.toml` builds without the desktop serial feature
-  (`--no-default-features`), so the Android target does not pull in
-  `serialport`;
-* `android/device_filter.xml` lists the NanoVNA USB identifiers;
-* `tools/patch_android_manifest.py` adds the USB host feature, the attach
-  intent filter and the device filter to the generated manifest, idempotently;
-* `.github/workflows/release.yml` has an `android` job that builds and signs an
-  APK from repository secrets.
+Both NanoVNA families present a CDC-ACM port, and both are covered:
 
-## What is missing
+| Instrument | USB ID | Port |
+|---|---|---|
+| NanoVNA-H, -H4, -F | `0483:5740` | STM32 virtual COM port |
+| NanoVNA V2, S-A-A-2, LiteVNA | `04b4:0008` | Cypress CDC bridge |
 
-A Kotlin/Tauri plugin that opens the USB device through
-`android.hardware.usb.UsbManager`, performs the CDC-ACM handshake, and exposes a
-`Read + Write` pipe to Rust. The protocol adapters in `rf-devices` are transport
-agnostic, so the work is confined to that bridge:
+Android shows the attached USB devices in the Port list. The first time a device
+is opened, Android shows a permission prompt. Grant it. If you deny it, unplug
+and plug the VNA again, or clear the app's USB permission in Android settings.
 
-1. a Tauri mobile plugin with commands `usb_open(vid, pid)`, `usb_write(bytes)`,
-   `usb_read(len, timeout)`, `usb_close()`;
-2. a Rust `Transport` implementation in `src-tauri` that calls the plugin;
-3. passing that transport to `rf_devices::open()` in `commands::connect`.
+A powered OTG hub is a good idea for long sweeps: a weak phone port can brown out
+when the VNA sweeps continuously.
 
-Until then the Android build shows the mock instrument and an explicit message
-for real ports.
+## What the app does on Android
 
-## Prerequisites
+* Designs, simulates, documents and saves projects like the desktop app.
+* Lists USB devices attached by OTG, opens the selected one and runs the text
+  (H family) or binary (V2 family) protocol.
+* Uses the same measurement, comparison and tuning screens.
+* Keeps files in the app's private data directory. Use the export buttons to
+  write a file you can share.
+
+The mock instrument is always in the port list, so the whole workflow can be
+tried without hardware.
+
+## Build
 
 | Tool | Version |
 |---|---|
@@ -48,7 +49,7 @@ for real ports.
 | NDK | 26.1.10909125 |
 | Rust targets | `aarch64-linux-android`, `armv7-linux-androideabi`, `i686-linux-android`, `x86_64-linux-android` |
 
-Install with the command-line tools:
+Install the SDK pieces with the command-line tools:
 
 ```bash
 sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0" \
@@ -60,56 +61,56 @@ rustup target add aarch64-linux-android armv7-linux-androideabi \
 Set `ANDROID_HOME`, `NDK_HOME` and `JAVA_HOME`, then:
 
 ```bash
-npm run tauri android init
-python tools/patch_android_manifest.py
-npm run tauri android build -- --apk --no-default-features
+npm run tauri android init -- --ci
+npm run tauri android build -- --apk
 ```
 
-The APK lands in `src-tauri/gen/android/app/build/outputs/apk/`.
+For a debug build on one ABI (faster, signed with the debug key):
 
-## USB host declarations
+```bash
+npm run tauri android build -- --apk --debug --target aarch64
+```
 
-The generated manifest gets:
+APKs land in `src-tauri/gen/android/app/build/outputs/apk/`. The generated
+`src-tauri/gen/android` tree is not committed; `tauri android init` recreates
+it.
+
+Desktop releases do not load the serial plugin. The app's Cargo file gives the
+serial transport to every target except Android, and gives Android the USB host
+plugin instead, so the Android build cannot pick up `serialport`.
+
+## USB declarations
+
+No manual manifest patch is needed. The plugin's Android library brings:
 
 ```xml
 <uses-feature android:name="android.hardware.usb.host" android:required="false" />
-
-<activity ...>
-    <intent-filter>
-        <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
-    </intent-filter>
-    <meta-data android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED"
-               android:resource="@xml/device_filter" />
-</activity>
 ```
 
-`res/xml/device_filter.xml`:
+and its build script adds the `USB_DEVICE_ATTACHED` intent filter and the
+`device_filter.xml` (which matches the CDC class) to the app activity. The app
+stays installable on devices without USB host support.
 
-```xml
-<resources>
-    <usb-device vendor-id="1155" product-id="22336" /> <!-- 0x0483:0x5740 -->
-    <usb-device vendor-id="1204" product-id="8" />     <!-- 0x04b4:0x0008 -->
-</resources>
-```
+## Continuous integration
 
-With this, Android offers RF Filter Workbench when a matching device is attached and
-grants permission for that device. `required="false"` keeps the app installable
-on tablets and phones without host support, where only the mock makes sense.
+`.github/workflows/build.yml` runs on every push to `main` and on demand. It
+builds:
 
-## Known device quirks
+* Windows installers (NSIS and MSI);
+* a universal macOS app and DMG;
+* Linux `.deb` and AppImage;
+* an Android APK.
 
-* **NanoVNA-H/H4/F** use the STM32 CDC bridge (`0483:5740`). The same ID is
-  used by other instruments (tinySA, some dev boards). Confirm the device
-  before granting permission.
-* **NanoVNA V2 / SAA-2 / LiteVNA** use `04b4:0008`. Some clones ship with a
-  different PID; the port list will show them as unknown.
-* **Power** — a phone can supply the VNA, but a weak OTG port browns out during
-  a sweep. Use a powered hub for long measurements.
-* **Cables** — many USB-C cables are charge-only. Use a data cable and check
-  that the attachment prompt appears before blaming the software.
+Each job uploads its artefacts. The release workflow in
+`.github/workflows/release.yml` runs on a version tag and can sign the APK with
+the repository keystore; see [docs/signing.md](signing.md).
 
-## Signing
+## Known limits
 
-Android requires every APK to be signed. See [docs/signing.md](signing.md) for
-the keystore steps. The build produces a debug-signed APK by default; the
-release job signs with the repository keystore and verifies with `apksigner`.
+* The Android emulator has no USB passthrough. Test USB with a phone and an OTG
+  adapter.
+* Android may kill the app in the background during a long sweep. Keep the
+  screen on for a long measurement.
+* The app has no background measurement service.
+* V2 family instruments return uncalibrated data over USB, exactly as on the
+  desktop: calibrate in the app and say so in the report.

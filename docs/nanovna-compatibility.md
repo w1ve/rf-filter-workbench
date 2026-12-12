@@ -38,7 +38,7 @@ a second sweep; the application does not fabricate the missing terms.
 | Mock workflow | Tested end to end |
 | Real NanoVNA-H/H4 | **Not hardware verified** |
 | Real NanoVNA V2 / LiteVNA | **Not hardware verified** |
-| Android USB-OTG | **Not implemented yet** (see [android.md](android.md)) |
+| Android USB-OTG | Implemented through CDC-ACM (H and V2 families). The APK builds; **not hardware verified** |
 
 When hardware is available, follow the eight-step test plan in
 [docs/nanovna.md](nanovna.md) and record model, firmware and VID:PID.
